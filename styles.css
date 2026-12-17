@@ -423,3 +423,29 @@ body {
     grid-template-columns: 1fr;
   }
 }
+.card-actions,
+.equipo-actions,
+.actions-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+}
+
+.card-actions button,
+.equipo-actions button,
+.actions-row button {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+  padding: 8px 10px !important;
+  font-size: 0.84rem !important;
+}
+
+@media (max-width: 420px) {
+  .card-actions,
+  .equipo-actions,
+  .actions-row {
+    flex-wrap: wrap !important;
+  }
+}
