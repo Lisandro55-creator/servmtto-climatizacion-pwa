@@ -1,5 +1,5 @@
 // Reemplaza esta URL por la URL de implementación de tu Web App de Google Apps Script
-const API_URL = 'PEGAR_AQUI_TU_URL_DE_APPS_SCRIPT';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwi1F-e5WtIdryRl_NgaOrWZswkbcs12WLtJfwGfrj621CPz93OzS9aQWVjkBGUv4rK/exec';
 
 // Datos de respaldo visuales mientras conectas API_URL
 const EQUIPOS_DEMO = [
