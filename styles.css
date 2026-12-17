@@ -449,3 +449,29 @@ body {
     flex-wrap: wrap !important;
   }
 }
+/* Bordes más visibles en botones superiores y chips de filtro (laptop y móvil) */
+.icon-btn,
+.topbar-actions button {
+  border: 1.5px solid rgba(16, 185, 129, 0.55) !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04) !important;
+}
+
+.icon-btn:hover,
+.topbar-actions button:hover {
+  border-color: #10B981 !important;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.25) !important;
+}
+
+.chip,
+.filter-chip,
+.filter-btn {
+  border: 1.5px solid rgba(148, 163, 184, 0.45) !important;
+}
+
+.chip.active,
+.chip[aria-pressed="true"],
+.filter-chip.active,
+.filter-btn.active {
+  border-color: #10B981 !important;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35) !important;
+}
