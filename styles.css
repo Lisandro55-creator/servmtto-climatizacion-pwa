@@ -465,6 +465,7 @@ body {
 .chip,
 .filter-chip,
 .filter-btn {
+  border-color: #10B981 !important;
   border: 1.5px solid rgba(148, 163, 184, 0.45) !important;
 }
 
