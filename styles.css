@@ -376,3 +376,50 @@ body {
   margin-bottom: 10px;
   color: #FFFFFF;
 }
+@media (max-width: 640px) {
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .brand-group {
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .brand-logo {
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .app-title {
+    font-size: 1.02rem;
+    line-height: 1.25;
+  }
+
+  .app-subtitle {
+    font-size: 0.78rem;
+  }
+
+  .topbar-actions {
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 0.92rem;
+    flex-shrink: 0;
+  }
+
+  .container {
+    padding: 16px;
+  }
+
+  .cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
