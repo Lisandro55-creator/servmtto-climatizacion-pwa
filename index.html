@@ -881,13 +881,30 @@
           <h2 id="repTitulo" class="modal-title">Repuestos • EQ-001</h2>
           <div id="repSubtitulo" style="font-size:13px;color:var(--muted);"></div>
         </div>
-        <button class="icon-btn" onclick="cerrarModal('modalRepuestos')">✕</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button
+            type="button"
+            id="btnToggleAgregarRepuesto"
+            class="icon-btn accent"
+            title="Agregar repuesto al equipo"
+            onclick="mostrarFormRepuesto(true)"
+          >+</button>
+          <button type="button" class="icon-btn" onclick="cerrarModal('modalRepuestos')">✕</button>
+        </div>
       </div>
 
       <div id="repListaAsignados" style="margin-bottom:14px;"></div>
 
-      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:12px;">
-        <div style="font-size:12px;font-weight:800;color:var(--accent);margin-bottom:8px;">AGREGAR REPUESTO AL EQUIPO</div>
+      <div id="repFormAgregar" class="hidden" style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="font-size:12px;font-weight:800;color:var(--accent);">AGREGAR REPUESTO AL EQUIPO</div>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            style="padding:4px 10px;font-size:12px;"
+            onclick="mostrarFormRepuesto(false)"
+          >Cancelar</button>
+        </div>
         <div class="field">
           <label>Seleccionar del catálogo (Partes_Catalogo)</label>
           <select id="repSelectParte" class="select"></select>
@@ -1288,6 +1305,23 @@
       abrirModal("modalDetalleEquipo");
     }
 
+    function mostrarFormRepuesto(mostrar) {
+      const lista = document.getElementById("repListaAsignados");
+      const form = document.getElementById("repFormAgregar");
+      const btnMas = document.getElementById("btnToggleAgregarRepuesto");
+      if (!lista || !form || !btnMas) return;
+
+      if (mostrar) {
+        lista.classList.add("hidden");
+        form.classList.remove("hidden");
+        btnMas.classList.add("hidden");
+      } else {
+        form.classList.add("hidden");
+        lista.classList.remove("hidden");
+        btnMas.classList.remove("hidden");
+      }
+    }
+
     function abrirModalRepuestos(codigoEnc) {
       const eq = buscarEquipoExacto(codigoEnc);
       if (!eq) return;
@@ -1296,6 +1330,7 @@
       document.getElementById("repSubtitulo").textContent = `${eq.equipo} (${eq.ubicacion || "Sin ubicación"})`;
       document.getElementById("repCantidad").value = 1;
       document.getElementById("repNota").value = "";
+      mostrarFormRepuesto(false);
 
       const asignados = (state.equipoPartes || []).filter(p =>
         String(p.codigo || "").trim().toLowerCase() === String(eq.codigo || "").trim().toLowerCase()
@@ -1349,6 +1384,7 @@
         if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo guardar el repuesto");
         toast(res.message || "Repuesto asignado");
         await cargarDatos(false);
+        mostrarFormRepuesto(false);
         abrirModalRepuestos(encodeURIComponent(eq.codigo));
       } catch (e) {
         toast("Error: " + e.message);
