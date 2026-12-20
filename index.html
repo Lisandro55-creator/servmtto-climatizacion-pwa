@@ -1029,14 +1029,23 @@
     <div class="modal">
       <div class="modal-header">
         <h2 class="modal-title">Catálogo de Repuestos</h2>
-        <button class="icon-btn" onclick="cerrarModal('modalCatalogo')">✕</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="btnToggleEditarCatalogo" class="icon-btn accent" title="Buscar y editar repuesto" onclick="toggleModoEditarCatalogo()">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" onclick="cerrarModal('modalCatalogo')">✕</button>
+        </div>
       </div>
 
       <div id="catStatusBanner" class="status-banner hidden"></div>
 
-      <div style="background:var(--surface-2);border:1px solid var(--border);padding:14px;border-radius:14px;margin-bottom:14px;">
+      <!-- VISTA 1: NUEVO REPUESTO -->
+      <div id="catVistaNuevo" style="background:var(--surface-2);border:1px solid var(--border);padding:14px;border-radius:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <span id="catFormTitulo" style="font-size:12px;font-weight:800;color:var(--accent);">NUEVO REPUESTO</span>
+          <span style="font-size:12px;font-weight:800;color:var(--accent);">NUEVO REPUESTO</span>
           <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="limpiarFormCatalogo()">Limpiar</button>
         </div>
 
@@ -1062,12 +1071,46 @@
         <button id="btnGuardarCatalogo" class="btn btn-primary btn-full" onclick="guardarParteCatalogo()">Guardar en Catálogo</button>
       </div>
 
-      <div class="field">
-        <label>Buscar en catálogo (nombre o código)</label>
-        <input id="catBuscarInput" class="input" placeholder="Ej. Bombón, Capacitor, PRT-001..." oninput="renderListaCatalogo()" />
-      </div>
+      <!-- VISTA 2: BUSCAR, EDITAR Y ELIMINAR (SIN LISTA DEBAJO) -->
+      <div id="catVistaBuscarEditar" class="hidden" style="background:var(--surface-2);border:1px solid var(--border);padding:14px;border-radius:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-size:12px;font-weight:800;color:var(--accent);">BUSCAR Y EDITAR REPUESTO</span>
+          <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="mostrarVistaCatalogo('nuevo')">Volver</button>
+        </div>
 
-      <div id="catListaItems" style="display:grid;gap:8px;"></div>
+        <div class="field">
+          <label>Buscar repuesto (nombre o código)</label>
+          <input id="catBuscarInput" class="input" placeholder="Ej. Bombón, Capacitor, PRT-001..." oninput="filtrarCoincidenciasCatalogo()" />
+        </div>
+
+        <div id="catCoincidencias" style="display:grid;gap:6px;margin-bottom:12px;"></div>
+
+        <div id="catFormEditarCampos" class="hidden">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="field">
+              <label>Código / ID</label>
+              <input id="catEditIdParte" class="input" readonly />
+            </div>
+            <div class="field">
+              <label>Activo</label>
+              <select id="catEditActivo" class="select">
+                <option value="SI">SI</option>
+                <option value="NO">NO</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Nombre / Descripción</label>
+            <input id="catEditNombre" class="input" placeholder="Nuevo nombre del repuesto" />
+          </div>
+
+          <div style="display:flex;gap:10px;margin-top:12px;">
+            <button type="button" id="btnEliminarCatalogo" class="btn btn-danger" style="flex:0 0 auto;" onclick="eliminarParteCatalogoActual()">🗑 Eliminar</button>
+            <button type="button" id="btnGuardarEdicionCatalogo" class="btn btn-primary" style="flex:1;" onclick="guardarEdicionParteCatalogo()">Guardar Cambios</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1709,12 +1752,42 @@
     }
 
     function limpiarFormCatalogo() {
-      document.getElementById("catFormTitulo").textContent = "NUEVO REPUESTO";
-      document.getElementById("catIdParte").disabled = false;
       document.getElementById("catIdParte").value = generarSiguienteIdParte();
       document.getElementById("catNombre").value = "";
       document.getElementById("catActivo").value = "SI";
-      document.getElementById("btnGuardarCatalogo").textContent = "Guardar en Catálogo";
+    }
+
+    function mostrarVistaCatalogo(modo) {
+      const vistaNuevo = document.getElementById("catVistaNuevo");
+      const vistaEditar = document.getElementById("catVistaBuscarEditar");
+      const btnIcono = document.getElementById("btnToggleEditarCatalogo");
+      if (!vistaNuevo || !vistaEditar || !btnIcono) return;
+
+      if (modo === "editar") {
+        vistaNuevo.classList.add("hidden");
+        vistaEditar.classList.remove("hidden");
+        btnIcono.classList.add("hidden");
+        document.getElementById("catBuscarInput").value = "";
+        document.getElementById("catCoincidencias").innerHTML = "";
+        document.getElementById("catFormEditarCampos").classList.add("hidden");
+        setTimeout(() => { document.getElementById("catBuscarInput")?.focus(); }, 60);
+      } else {
+        vistaEditar.classList.add("hidden");
+        vistaNuevo.classList.remove("hidden");
+        btnIcono.classList.remove("hidden");
+        limpiarFormCatalogo();
+      }
+    }
+
+    function toggleModoEditarCatalogo() {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden editar el catálogo");
+      const banner = document.getElementById("catStatusBanner");
+      if (banner) {
+        banner.className = "status-banner hidden";
+        banner.textContent = "";
+      }
+      mostrarVistaCatalogo("editar");
     }
 
     function abrirModalCatalogo() {
@@ -1725,78 +1798,109 @@
         banner.className = "status-banner hidden";
         banner.textContent = "";
       }
-      const qEl = document.getElementById("catBuscarInput");
-      if (qEl) qEl.value = "";
-      limpiarFormCatalogo();
-      renderListaCatalogo();
+      mostrarVistaCatalogo("nuevo");
       abrirModal("modalCatalogo");
     }
 
-    function renderListaCatalogo() {
-      const cont = document.getElementById("catListaItems");
-      if (!cont) return;
-      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+    function filtrarCoincidenciasCatalogo() {
       const q = (document.getElementById("catBuscarInput")?.value || "").trim().toLowerCase();
-      const lista = (state.partesCatalogo || []).filter(p => {
-        if (!q) return true;
-        return String(p.idParte || "").toLowerCase().includes(q) ||
-               String(p.nombre || "").toLowerCase().includes(q);
-      });
+      const cont = document.getElementById("catCoincidencias");
+      const formEd = document.getElementById("catFormEditarCampos");
+      if (!cont || !formEd) return;
 
-      if (lista.length === 0) {
-        cont.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:12px;text-align:center;background:var(--surface-2);border-radius:12px;">Sin repuestos que coincidan con la búsqueda.</div>`;
+      if (!q) {
+        cont.innerHTML = "";
+        formEd.classList.add("hidden");
         return;
       }
 
-      cont.innerHTML = lista.map(p => {
-        const idParte = String(p.idParte || "").trim();
-        const nombre = String(p.nombre || "").trim();
-        const activo = String(p.activo || "SI").trim().toUpperCase();
-        const idEnc = encodeURIComponent(idParte);
-        const nomEnc = encodeURIComponent(nombre);
+      const matches = (state.partesCatalogo || []).filter(p =>
+        String(p.idParte || "").toLowerCase().includes(q) ||
+        String(p.nombre || "").toLowerCase().includes(q)
+      ).slice(0, 6);
+
+      if (matches.length === 0) {
+        cont.innerHTML = `<div style="color:var(--muted);font-size:12.5px;padding:8px 10px;">Sin coincidencias para "${q}"</div>`;
+        formEd.classList.add("hidden");
+        return;
+      }
+
+      cont.innerHTML = matches.map(p => {
+        const idEnc = encodeURIComponent(p.idParte || "");
         return `
-          <div class="history-item" style="cursor:default;margin-bottom:0;">
-            <div class="history-top" style="margin-bottom:2px;">
-              <div>
-                <strong>${nombre}</strong>
-                <div style="font-size:11.5px;color:var(--muted);">${idParte} • Activo: <strong style="color:${activo === "NO" ? "#f87171" : "var(--accent)"};">${activo}</strong></div>
-              </div>
-            </div>
-            ${esAdmin ? `
-              <div class="rep-item-actions" style="margin-top:8px;padding-top:8px;">
-                <button type="button" class="btn btn-secondary btn-xs" onclick="cargarParteCatalogoForm('${idEnc}')">✎ Editar</button>
-                <button type="button" class="btn btn-danger btn-xs" onclick="eliminarParteCatalogo('${idEnc}', '${nomEnc}')">🗑 Eliminar</button>
-              </div>
-            ` : ""}
-          </div>
+          <button type="button" class="btn btn-secondary" style="justify-content:space-between;text-align:left;"
+            onclick="seleccionarParteParaEditar('${idEnc}')">
+            <span><strong>${p.nombre || p.idParte}</strong><br><small style="color:var(--muted);">${p.idParte} • Activo: ${p.activo || "SI"}</small></span>
+            <span>Elegir</span>
+          </button>
         `;
       }).join("");
     }
 
-    function cargarParteCatalogoForm(idEnc) {
-      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
-      if (!esAdmin) return toast("Solo los administradores pueden editar el catálogo");
+    function seleccionarParteParaEditar(idEnc) {
       const idBuscado = decodeURIComponent(idEnc).trim().toLowerCase();
       const parte = (state.partesCatalogo || []).find(p => String(p.idParte || "").trim().toLowerCase() === idBuscado);
-      if (!parte) return toast("Repuesto no encontrado en catálogo");
+      if (!parte) return;
 
-      document.getElementById("catFormTitulo").textContent = `EDITAR REPUESTO • ${parte.idParte}`;
-      document.getElementById("catIdParte").value = parte.idParte;
-      document.getElementById("catIdParte").disabled = true;
-      document.getElementById("catNombre").value = parte.nombre || "";
-      document.getElementById("catActivo").value = String(parte.activo || "SI").trim().toUpperCase() === "NO" ? "NO" : "SI";
-      document.getElementById("btnGuardarCatalogo").textContent = "Guardar Cambios";
-      setTimeout(() => { document.getElementById("catNombre")?.focus(); }, 60);
+      document.getElementById("catBuscarInput").value = `${parte.nombre} (${parte.idParte})`;
+      document.getElementById("catCoincidencias").innerHTML = "";
+      document.getElementById("catEditIdParte").value = parte.idParte;
+      document.getElementById("catEditNombre").value = parte.nombre || "";
+      document.getElementById("catEditActivo").value = String(parte.activo || "SI").trim().toUpperCase() === "NO" ? "NO" : "SI";
+      document.getElementById("catFormEditarCampos").classList.remove("hidden");
+      setTimeout(() => { document.getElementById("catEditNombre")?.focus(); }, 60);
     }
 
-    async function eliminarParteCatalogo(idEnc, nomEnc) {
+    async function guardarEdicionParteCatalogo() {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden editar el catálogo");
+      const idParte = document.getElementById("catEditIdParte").value.trim();
+      const nombre = document.getElementById("catEditNombre").value.trim();
+      const activo = document.getElementById("catEditActivo").value;
+      const banner = document.getElementById("catStatusBanner");
+      if (!idParte || !nombre) return toast("El nombre es obligatorio");
+
+      const btn = document.getElementById("btnGuardarEdicionCatalogo");
+      btn.disabled = true;
+      btn.textContent = "Guardando...";
+      try {
+        const res = await apiWrite({
+          action: "guardarParteCatalogo",
+          parte: { idParte, nombre, activo }
+        });
+        if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo actualizar el repuesto");
+        const msg = res.message || `Repuesto ${idParte} actualizado`;
+        if (banner) {
+          banner.className = "status-banner success";
+          banner.textContent = `✓ ${msg}`;
+        }
+        toast(msg);
+        await cargarDatos(false);
+        mostrarVistaCatalogo("nuevo");
+      } catch (e) {
+        if (banner) {
+          banner.className = "status-banner error";
+          banner.textContent = `Error: ${e.message}`;
+        }
+        toast("Error: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Guardar Cambios";
+      }
+    }
+
+    async function eliminarParteCatalogoActual() {
       const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
       if (!esAdmin) return toast("Solo los administradores pueden eliminar del catálogo");
-      const idParte = decodeURIComponent(idEnc);
-      const nombre = decodeURIComponent(nomEnc);
+      const idParte = document.getElementById("catEditIdParte").value.trim();
+      const nombre = document.getElementById("catEditNombre").value.trim();
+      if (!idParte) return;
       if (!confirm(`¿Seguro que deseas eliminar "${nombre}" (${idParte}) del catálogo?`)) return;
 
       const banner = document.getElementById("catStatusBanner");
+      const btn = document.getElementById("btnEliminarCatalogo");
+      btn.disabled = true;
+      btn.textContent = "Eliminando...";
       try {
         const res = await apiWrite({
           action: "eliminarParteCatalogo",
@@ -1810,14 +1914,16 @@
         }
         toast(msg);
         await cargarDatos(false);
-        limpiarFormCatalogo();
-        renderListaCatalogo();
+        mostrarVistaCatalogo("nuevo");
       } catch (e) {
         if (banner) {
           banner.className = "status-banner error";
           banner.textContent = `Error: ${e.message}`;
         }
         toast("Error: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🗑 Eliminar";
       }
     }
 
@@ -1850,7 +1956,6 @@
         toast(msg);
         await cargarDatos(false);
         limpiarFormCatalogo();
-        renderListaCatalogo();
       } catch (e) {
         if (banner) {
           banner.className = "status-banner error";
