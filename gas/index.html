@@ -385,6 +385,7 @@
     .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn-danger { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
     .btn-full { width: 100%; padding: 13px; font-size: 15px; }
+    .btn-xs { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
 
     /* FAB */
     .fab {
@@ -527,6 +528,15 @@
       align-items: center;
       margin-bottom: 6px;
       gap: 8px;
+    }
+
+    .rep-item-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
     }
 
     .detail-box {
@@ -963,7 +973,7 @@
             id="btnToggleAgregarRepuesto"
             class="icon-btn accent"
             title="Agregar repuesto al equipo"
-            onclick="mostrarFormRepuesto(true)"
+            onclick="iniciarAgregarRepuesto()"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
           </button>
@@ -974,8 +984,8 @@
       <div id="repListaAsignados" style="margin-bottom:14px;"></div>
 
       <div id="repFormAgregar" class="hidden" style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <div style="font-size:12px;font-weight:800;color:var(--accent);">AGREGAR REPUESTO AL EQUIPO</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div id="repFormTitulo" style="font-size:12px;font-weight:800;color:var(--accent);">AGREGAR REPUESTO AL EQUIPO</div>
           <button
             type="button"
             class="btn btn-secondary"
@@ -983,18 +993,32 @@
             onclick="mostrarFormRepuesto(false)"
           >Cancelar</button>
         </div>
+
+        <div id="repBuscarGroup" class="field">
+          <label>Buscar repuesto (nombre o código)</label>
+          <input
+            id="repBuscarParte"
+            class="input"
+            placeholder="Ej. Capacitor, R134, PRT-001..."
+            oninput="filtrarOpcionesRepuesto()"
+          />
+        </div>
+
         <div class="field">
           <label>Seleccionar del catálogo (Partes_Catalogo)</label>
           <select id="repSelectParte" class="select"></select>
         </div>
+
         <div class="field">
           <label>Cantidad que usa el equipo</label>
           <input id="repCantidad" class="input" type="number" min="1" value="1" />
         </div>
+
         <div class="field">
           <label>Nota (descripción de uso o detalle)</label>
           <textarea id="repNota" class="textarea" rows="2" style="min-height:58px;" placeholder="Ej. Usa 1kg de gas R134 / Capacitor instalado en 2026"></textarea>
         </div>
+
         <button id="btnGuardarRepuesto" class="btn btn-primary btn-full" onclick="guardarRepuestoEquipo()">Guardar repuesto</button>
       </div>
     </div>
@@ -1005,14 +1029,23 @@
     <div class="modal">
       <div class="modal-header">
         <h2 class="modal-title">Catálogo de Repuestos</h2>
-        <button class="icon-btn" onclick="cerrarModal('modalCatalogo')">✕</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="btnToggleEditarCatalogo" class="icon-btn accent" title="Buscar y editar repuesto" onclick="toggleModoEditarCatalogo()">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" onclick="cerrarModal('modalCatalogo')">✕</button>
+        </div>
       </div>
 
       <div id="catStatusBanner" class="status-banner hidden"></div>
 
-      <div style="background:var(--surface-2);border:1px solid var(--border);padding:14px;border-radius:14px;">
+      <!-- VISTA 1: NUEVO REPUESTO -->
+      <div id="catVistaNuevo" style="background:var(--surface-2);border:1px solid var(--border);padding:14px;border-radius:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <span id="catFormTitulo" style="font-size:12px;font-weight:800;color:var(--accent);">NUEVO REPUESTO</span>
+          <span style="font-size:12px;font-weight:800;color:var(--accent);">NUEVO REPUESTO</span>
           <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="limpiarFormCatalogo()">Limpiar</button>
         </div>
 
@@ -1036,6 +1069,47 @@
         </div>
 
         <button id="btnGuardarCatalogo" class="btn btn-primary btn-full" onclick="guardarParteCatalogo()">Guardar en Catálogo</button>
+      </div>
+
+      <!-- VISTA 2: BUSCAR, EDITAR Y ELIMINAR (SIN LISTA DEBAJO) -->
+      <div id="catVistaBuscarEditar" class="hidden" style="background:var(--surface-2);border:1px solid var(--border);padding:14px;border-radius:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-size:12px;font-weight:800;color:var(--accent);">BUSCAR Y EDITAR REPUESTO</span>
+          <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="mostrarVistaCatalogo('nuevo')">Volver</button>
+        </div>
+
+        <div class="field">
+          <label>Buscar repuesto (nombre o código)</label>
+          <input id="catBuscarInput" class="input" placeholder="Ej. Bombón, Capacitor, PRT-001..." oninput="filtrarCoincidenciasCatalogo()" />
+        </div>
+
+        <div id="catCoincidencias" style="display:grid;gap:6px;margin-bottom:12px;"></div>
+
+        <div id="catFormEditarCampos" class="hidden">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="field">
+              <label>Código / ID</label>
+              <input id="catEditIdParte" class="input" readonly />
+            </div>
+            <div class="field">
+              <label>Activo</label>
+              <select id="catEditActivo" class="select">
+                <option value="SI">SI</option>
+                <option value="NO">NO</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Nombre / Descripción</label>
+            <input id="catEditNombre" class="input" placeholder="Nuevo nombre del repuesto" />
+          </div>
+
+          <div style="display:flex;gap:10px;margin-top:12px;">
+            <button type="button" id="btnEliminarCatalogo" class="btn btn-danger" style="flex:0 0 auto;" onclick="eliminarParteCatalogoActual()">🗑 Eliminar</button>
+            <button type="button" id="btnGuardarEdicionCatalogo" class="btn btn-primary" style="flex:1;" onclick="guardarEdicionParteCatalogo()">Guardar Cambios</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1161,6 +1235,7 @@
       equipoPreseleccionadoMotivo: null,
       equipoSeleccionadoSrv: null,
       equipoRepuestosActual: null,
+      repuestoEditandoVinculo: null,
       prioridadActual: "Media",
       editandoEquipo: false
     };
@@ -1469,9 +1544,101 @@
         form.classList.remove("hidden");
         btnMas.classList.add("hidden");
       } else {
+        state.repuestoEditandoVinculo = null;
         form.classList.add("hidden");
         lista.classList.remove("hidden");
         btnMas.classList.remove("hidden");
+      }
+    }
+
+    function filtrarOpcionesRepuesto(selectedId = "") {
+      const q = (document.getElementById("repBuscarParte")?.value || "").trim().toLowerCase();
+      const select = document.getElementById("repSelectParte");
+      if (!select) return;
+
+      const catalogo = (state.partesCatalogo || []).filter(p => String(p.activo || "SI").trim().toUpperCase() !== "NO");
+      const filtrados = catalogo.filter(p => {
+        if (!q) return true;
+        const idTxt = String(p.idParte || p.codigo || "").toLowerCase();
+        const nomTxt = String(p.nombre || p.descripcion || "").toLowerCase();
+        return idTxt.includes(q) || nomTxt.includes(q);
+      });
+
+      if (catalogo.length === 0) {
+        select.innerHTML = `<option value="">Sin catálogo cargado en Partes_Catalogo</option>`;
+        return;
+      }
+
+      if (filtrados.length === 0) {
+        select.innerHTML = `<option value="">Sin coincidencias para "${q}"</option>`;
+        return;
+      }
+
+      select.innerHTML = filtrados.map(p => {
+        const val = p.idParte || p.codigo || p.nombre;
+        const nom = p.nombre || p.descripcion || p.idParte;
+        const sel = selectedId && String(val).toLowerCase() === String(selectedId).toLowerCase() ? "selected" : "";
+        return `<option value="${val}" ${sel}>${nom} (${val})</option>`;
+      }).join("");
+    }
+
+    function iniciarAgregarRepuesto() {
+      state.repuestoEditandoVinculo = null;
+      document.getElementById("repFormTitulo").textContent = "AGREGAR REPUESTO AL EQUIPO";
+      document.getElementById("repBuscarGroup").classList.remove("hidden");
+      document.getElementById("repBuscarParte").value = "";
+      document.getElementById("repSelectParte").disabled = false;
+      document.getElementById("repCantidad").value = 1;
+      document.getElementById("repNota").value = "";
+      document.getElementById("btnGuardarRepuesto").textContent = "Guardar repuesto";
+      filtrarOpcionesRepuesto();
+      mostrarFormRepuesto(true);
+      setTimeout(() => { document.getElementById("repBuscarParte")?.focus(); }, 60);
+    }
+
+    function editarRepuestoAsignado(idVinculoEnc) {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden editar repuestos");
+      const idVinculo = decodeURIComponent(idVinculoEnc);
+      const item = (state.equipoPartes || []).find(p => String(p.idVinculo || "") === idVinculo);
+      if (!item) return toast("No se encontró el repuesto asignado");
+
+      state.repuestoEditandoVinculo = item;
+      document.getElementById("repFormTitulo").textContent = "EDITAR REPUESTO ASIGNADO";
+      document.getElementById("repBuscarGroup").classList.add("hidden");
+      document.getElementById("repBuscarParte").value = "";
+      filtrarOpcionesRepuesto(item.idParte);
+      const select = document.getElementById("repSelectParte");
+      select.value = item.idParte;
+      select.disabled = true;
+      document.getElementById("repCantidad").value = item.cantidad || 1;
+      document.getElementById("repNota").value = item.nota || "";
+      document.getElementById("btnGuardarRepuesto").textContent = "Guardar cambios";
+      mostrarFormRepuesto(true);
+      setTimeout(() => { document.getElementById("repCantidad")?.focus(); }, 60);
+    }
+
+    async function quitarRepuestoAsignado(idVinculoEnc, nombreEnc) {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden quitar repuestos");
+      const eq = state.equipoRepuestosActual;
+      const idVinculo = decodeURIComponent(idVinculoEnc);
+      const nombre = decodeURIComponent(nombreEnc);
+      if (!eq || !idVinculo) return;
+      if (!confirm(`¿Seguro que deseas quitar "${nombre}" de ${eq.codigo}?`)) return;
+
+      try {
+        const res = await apiWrite({
+          action: "eliminarRepuestoEquipo",
+          idVinculo: idVinculo,
+          codigo: eq.codigo
+        });
+        if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo quitar el repuesto");
+        toast(res.message || "Repuesto quitado del equipo");
+        await cargarDatos(false);
+        abrirModalRepuestos(encodeURIComponent(eq.codigo));
+      } catch (e) {
+        toast("Error: " + e.message);
       }
     }
 
@@ -1481,10 +1648,12 @@
       state.equipoRepuestosActual = eq;
       document.getElementById("repTitulo").textContent = `Repuestos • ${eq.codigo}`;
       document.getElementById("repSubtitulo").textContent = `${eq.equipo} (${eq.ubicacion || "Sin ubicación"})`;
+      document.getElementById("repBuscarParte").value = "";
       document.getElementById("repCantidad").value = 1;
       document.getElementById("repNota").value = "";
       mostrarFormRepuesto(false);
 
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
       const asignados = (state.equipoPartes || []).filter(p =>
         String(p.codigo || "").trim().toLowerCase() === String(eq.codigo || "").trim().toLowerCase()
       );
@@ -1498,6 +1667,8 @@
           const mostrarCodigo = idParte && nombreParte.toLowerCase() !== idParte.toLowerCase();
           const cantidad = item.cantidad || 1;
           const nota = String(item.nota || "").trim();
+          const vincEnc = encodeURIComponent(item.idVinculo || "");
+          const nomEnc = encodeURIComponent(nombreParte);
           return `
             <div class="history-item" style="cursor:default;">
               <div class="history-top">
@@ -1510,44 +1681,52 @@
               <div style="font-size:12.5px;color:var(--muted);margin-top:4px;">
                 <strong style="color:var(--text);font-weight:600;">Nota:</strong> ${nota || "Sin nota"}
               </div>
+              ${(esAdmin && item.idVinculo) ? `
+                <div class="rep-item-actions">
+                  <button type="button" class="btn btn-secondary btn-xs" onclick="editarRepuestoAsignado('${vincEnc}')">✎ Editar</button>
+                  <button type="button" class="btn btn-danger btn-xs" onclick="quitarRepuestoAsignado('${vincEnc}', '${nomEnc}')">🗑 Quitar</button>
+                </div>
+              ` : ""}
             </div>
           `;
         }).join("");
       }
 
-      const select = document.getElementById("repSelectParte");
-      if (!state.partesCatalogo || state.partesCatalogo.length === 0) {
-        select.innerHTML = `<option value="">Sin catálogo cargado en Partes_Catalogo</option>`;
-      } else {
-        select.innerHTML = state.partesCatalogo.map(p =>
-          `<option value="${p.idParte || p.codigo || p.nombre}">${p.nombre || p.descripcion || p.idParte}</option>`
-        ).join("");
-      }
+      filtrarOpcionesRepuesto();
       abrirModal("modalRepuestos");
     }
 
     async function guardarRepuestoEquipo() {
       const eq = state.equipoRepuestosActual;
+      const editando = state.repuestoEditandoVinculo;
       const idParte = document.getElementById("repSelectParte").value;
       const cantidad = Number(document.getElementById("repCantidad").value || 1);
       const nota = document.getElementById("repNota").value.trim();
       if (!eq) return;
-      if (!idParte) return toast("Selecciona un repuesto del catálogo");
+      if (!editando && !idParte) return toast("Selecciona un repuesto del catálogo");
 
       const btn = document.getElementById("btnGuardarRepuesto");
       btn.disabled = true;
       btn.textContent = "Guardando...";
       try {
-        const res = await apiWrite({
+        const payload = editando ? {
+          action: "editarRepuestoEquipo",
+          idVinculo: editando.idVinculo,
+          codigo: eq.codigo,
+          cantidad,
+          nota
+        } : {
           action: "asignarRepuestoEquipo",
           codigo: eq.codigo,
           idParte,
           cantidad,
           nota,
           usuario: (state.usuarioActual && (state.usuarioActual.nombre || state.usuarioActual.usuario)) || "Web"
-        });
+        };
+
+        const res = await apiWrite(payload);
         if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo guardar el repuesto");
-        toast(res.message || "Repuesto asignado");
+        toast(res.message || (editando ? "Repuesto actualizado" : "Repuesto asignado"));
         await cargarDatos(false);
         mostrarFormRepuesto(false);
         abrirModalRepuestos(encodeURIComponent(eq.codigo));
@@ -1555,7 +1734,7 @@
         toast("Error: " + e.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Guardar repuesto";
+        btn.textContent = editando ? "Guardar cambios" : "Guardar repuesto";
       }
     }
 
@@ -1573,24 +1752,184 @@
     }
 
     function limpiarFormCatalogo() {
-      document.getElementById("catFormTitulo").textContent = "NUEVO REPUESTO";
-      document.getElementById("catIdParte").disabled = false;
       document.getElementById("catIdParte").value = generarSiguienteIdParte();
       document.getElementById("catNombre").value = "";
       document.getElementById("catActivo").value = "SI";
     }
 
-    function abrirModalCatalogo() {
+    function mostrarVistaCatalogo(modo) {
+      const vistaNuevo = document.getElementById("catVistaNuevo");
+      const vistaEditar = document.getElementById("catVistaBuscarEditar");
+      const btnIcono = document.getElementById("btnToggleEditarCatalogo");
+      if (!vistaNuevo || !vistaEditar || !btnIcono) return;
+
+      if (modo === "editar") {
+        vistaNuevo.classList.add("hidden");
+        vistaEditar.classList.remove("hidden");
+        btnIcono.classList.add("hidden");
+        document.getElementById("catBuscarInput").value = "";
+        document.getElementById("catCoincidencias").innerHTML = "";
+        document.getElementById("catFormEditarCampos").classList.add("hidden");
+        setTimeout(() => { document.getElementById("catBuscarInput")?.focus(); }, 60);
+      } else {
+        vistaEditar.classList.add("hidden");
+        vistaNuevo.classList.remove("hidden");
+        btnIcono.classList.remove("hidden");
+        limpiarFormCatalogo();
+      }
+    }
+
+    function toggleModoEditarCatalogo() {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden editar el catálogo");
       const banner = document.getElementById("catStatusBanner");
       if (banner) {
         banner.className = "status-banner hidden";
         banner.textContent = "";
       }
-      limpiarFormCatalogo();
+      mostrarVistaCatalogo("editar");
+    }
+
+    function abrirModalCatalogo() {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden gestionar el catálogo");
+      const banner = document.getElementById("catStatusBanner");
+      if (banner) {
+        banner.className = "status-banner hidden";
+        banner.textContent = "";
+      }
+      mostrarVistaCatalogo("nuevo");
       abrirModal("modalCatalogo");
     }
 
+    function filtrarCoincidenciasCatalogo() {
+      const q = (document.getElementById("catBuscarInput")?.value || "").trim().toLowerCase();
+      const cont = document.getElementById("catCoincidencias");
+      const formEd = document.getElementById("catFormEditarCampos");
+      if (!cont || !formEd) return;
+
+      if (!q) {
+        cont.innerHTML = "";
+        formEd.classList.add("hidden");
+        return;
+      }
+
+      const matches = (state.partesCatalogo || []).filter(p =>
+        String(p.idParte || "").toLowerCase().includes(q) ||
+        String(p.nombre || "").toLowerCase().includes(q)
+      ).slice(0, 6);
+
+      if (matches.length === 0) {
+        cont.innerHTML = `<div style="color:var(--muted);font-size:12.5px;padding:8px 10px;">Sin coincidencias para "${q}"</div>`;
+        formEd.classList.add("hidden");
+        return;
+      }
+
+      cont.innerHTML = matches.map(p => {
+        const idEnc = encodeURIComponent(p.idParte || "");
+        return `
+          <button type="button" class="btn btn-secondary" style="justify-content:space-between;text-align:left;"
+            onclick="seleccionarParteParaEditar('${idEnc}')">
+            <span><strong>${p.nombre || p.idParte}</strong><br><small style="color:var(--muted);">${p.idParte} • Activo: ${p.activo || "SI"}</small></span>
+            <span>Elegir</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function seleccionarParteParaEditar(idEnc) {
+      const idBuscado = decodeURIComponent(idEnc).trim().toLowerCase();
+      const parte = (state.partesCatalogo || []).find(p => String(p.idParte || "").trim().toLowerCase() === idBuscado);
+      if (!parte) return;
+
+      document.getElementById("catBuscarInput").value = `${parte.nombre} (${parte.idParte})`;
+      document.getElementById("catCoincidencias").innerHTML = "";
+      document.getElementById("catEditIdParte").value = parte.idParte;
+      document.getElementById("catEditNombre").value = parte.nombre || "";
+      document.getElementById("catEditActivo").value = String(parte.activo || "SI").trim().toUpperCase() === "NO" ? "NO" : "SI";
+      document.getElementById("catFormEditarCampos").classList.remove("hidden");
+      setTimeout(() => { document.getElementById("catEditNombre")?.focus(); }, 60);
+    }
+
+    async function guardarEdicionParteCatalogo() {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden editar el catálogo");
+      const idParte = document.getElementById("catEditIdParte").value.trim();
+      const nombre = document.getElementById("catEditNombre").value.trim();
+      const activo = document.getElementById("catEditActivo").value;
+      const banner = document.getElementById("catStatusBanner");
+      if (!idParte || !nombre) return toast("El nombre es obligatorio");
+
+      const btn = document.getElementById("btnGuardarEdicionCatalogo");
+      btn.disabled = true;
+      btn.textContent = "Guardando...";
+      try {
+        const res = await apiWrite({
+          action: "guardarParteCatalogo",
+          parte: { idParte, nombre, activo }
+        });
+        if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo actualizar el repuesto");
+        const msg = res.message || `Repuesto ${idParte} actualizado`;
+        if (banner) {
+          banner.className = "status-banner success";
+          banner.textContent = `✓ ${msg}`;
+        }
+        toast(msg);
+        await cargarDatos(false);
+        mostrarVistaCatalogo("nuevo");
+      } catch (e) {
+        if (banner) {
+          banner.className = "status-banner error";
+          banner.textContent = `Error: ${e.message}`;
+        }
+        toast("Error: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Guardar Cambios";
+      }
+    }
+
+    async function eliminarParteCatalogoActual() {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden eliminar del catálogo");
+      const idParte = document.getElementById("catEditIdParte").value.trim();
+      const nombre = document.getElementById("catEditNombre").value.trim();
+      if (!idParte) return;
+      if (!confirm(`¿Seguro que deseas eliminar "${nombre}" (${idParte}) del catálogo?`)) return;
+
+      const banner = document.getElementById("catStatusBanner");
+      const btn = document.getElementById("btnEliminarCatalogo");
+      btn.disabled = true;
+      btn.textContent = "Eliminando...";
+      try {
+        const res = await apiWrite({
+          action: "eliminarParteCatalogo",
+          idParte: idParte
+        });
+        if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo eliminar del catálogo");
+        const msg = res.message || `Repuesto ${idParte} eliminado del catálogo`;
+        if (banner) {
+          banner.className = "status-banner success";
+          banner.textContent = `✓ ${msg}`;
+        }
+        toast(msg);
+        await cargarDatos(false);
+        mostrarVistaCatalogo("nuevo");
+      } catch (e) {
+        if (banner) {
+          banner.className = "status-banner error";
+          banner.textContent = `Error: ${e.message}`;
+        }
+        toast("Error: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🗑 Eliminar";
+      }
+    }
+
     async function guardarParteCatalogo() {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden guardar en el catálogo");
       const idParte = document.getElementById("catIdParte").value.trim();
       const nombre = document.getElementById("catNombre").value.trim();
       const banner = document.getElementById("catStatusBanner");
@@ -1605,11 +1944,6 @@
           parte: {
             idParte,
             nombre,
-            categoria: "General",
-            unidad: "pz",
-            stockActual: 0,
-            stockMinimo: 0,
-            precioRef: 0,
             activo: document.getElementById("catActivo").value
           }
         });
