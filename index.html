@@ -273,7 +273,7 @@
     .badge-fail { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
     .badge-out { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
 
-    /* Botones de tarjeta en UNA sola línea (usados en Ficha Técnica) */
+    /* Botones de tarjeta en UNA sola línea */
     .card-actions {
       display: flex;
       align-items: center;
@@ -293,79 +293,6 @@
     .card-actions .btn-edit-mini {
       flex: 0 0 auto;
       padding: 8px 11px;
-    }
-
-    /* Menú contextual (3 puntos verticales) abajo a la derecha */
-    .card-footer-dots {
-      display: flex;
-      justify-content: flex-end;
-      margin-top: 2px;
-    }
-
-    .card-menu-wrap {
-      position: relative;
-      flex-shrink: 0;
-    }
-
-    .btn-dots {
-      width: 34px;
-      height: 30px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: 0.15s ease;
-    }
-
-    .btn-dots:hover {
-      border-color: var(--accent);
-      color: var(--accent);
-      background: rgba(16, 185, 129, 0.12);
-    }
-
-    .card-dropdown {
-      position: absolute;
-      bottom: calc(100% + 6px);
-      right: 0;
-      min-width: 170px;
-      background: #131C24;
-      border: 1.5px solid var(--border);
-      border-radius: 14px;
-      padding: 6px;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
-      z-index: 40;
-      display: none;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .card-dropdown.open {
-      display: flex;
-    }
-
-    .card-dropdown button {
-      width: 100%;
-      text-align: left;
-      background: transparent;
-      border: none;
-      color: var(--text);
-      padding: 9px 11px;
-      border-radius: 9px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .card-dropdown button:hover {
-      background: rgba(16, 185, 129, 0.16);
-      color: #34D399;
     }
 
     .btn {
@@ -676,8 +603,8 @@
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           </button>
           <button id="btnCatalogoTop" class="icon-btn accent hidden" title="Catálogo de Repuestos" onclick="abrirModalCatalogo()">
-  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-</button>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          </button>
           <button class="icon-btn" title="Sincronizar" onclick="cargarDatos(true)">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
           </button>
@@ -717,7 +644,7 @@
         <button class="btn btn-secondary btn-full" onclick="elegirMotivo('Mantenimiento preventivo')">🛠 Mantenimiento preventivo</button>
         <button class="btn btn-secondary btn-full" onclick="elegirMotivo('Mantenimiento correctivo')">🔧 Mantenimiento correctivo</button>
         <button class="btn btn-secondary btn-full" onclick="elegirMotivo('Instalación')">📦 Instalación</button>
-        <button id="btnMotivoDesincorporacion" class="btn btn-secondary btn-full" onclick="elegirMotivo('Desincorporación')">🚫 Desincorporación</button>
+        <button class="btn btn-secondary btn-full" onclick="elegirMotivo('Desincorporación')">🚫 Desincorporación</button>
       </div>
     </div>
   </div>
@@ -957,32 +884,13 @@
           <h2 id="repTitulo" class="modal-title">Repuestos • EQ-001</h2>
           <div id="repSubtitulo" style="font-size:13px;color:var(--muted);"></div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <button
-            type="button"
-            id="btnToggleAgregarRepuesto"
-            class="icon-btn accent"
-            title="Agregar repuesto al equipo"
-            onclick="mostrarFormRepuesto(true)"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-          </button>
-          <button type="button" class="icon-btn" onclick="cerrarModal('modalRepuestos')">✕</button>
-        </div>
+        <button class="icon-btn" onclick="cerrarModal('modalRepuestos')">✕</button>
       </div>
 
       <div id="repListaAsignados" style="margin-bottom:14px;"></div>
 
-      <div id="repFormAgregar" class="hidden" style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <div style="font-size:12px;font-weight:800;color:var(--accent);">AGREGAR REPUESTO AL EQUIPO</div>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            style="padding:4px 10px;font-size:12px;"
-            onclick="mostrarFormRepuesto(false)"
-          >Cancelar</button>
-        </div>
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:12px;">
+        <div style="font-size:12px;font-weight:800;color:var(--accent);margin-bottom:8px;">AGREGAR REPUESTO AL EQUIPO</div>
         <div class="field">
           <label>Seleccionar del catálogo (Partes_Catalogo)</label>
           <select id="repSelectParte" class="select"></select>
@@ -999,6 +907,7 @@
       </div>
     </div>
   </div>
+
   <!-- MODAL CATÁLOGO DE REPUESTOS (ADMIN) -->
   <div id="modalCatalogo" class="modal-backdrop">
     <div class="modal">
@@ -1340,8 +1249,8 @@
       document.getElementById("appView").classList.remove("hidden");
       document.getElementById("userSubtitle").textContent = `${nombre} (${esAdmin ? "Administrador" : "Técnico"}) • Sincronizado`;
       document.getElementById("btnNuevoEquipoTop").classList.toggle("hidden", !esAdmin);
-      document.getElementById("btnCatalogoTop").classList.toggle("hidden", !esAdmin);
       document.getElementById("btnUsuariosTop").classList.toggle("hidden", !esAdmin);
+      document.getElementById("btnCatalogoTop").classList.toggle("hidden", !esAdmin);
       actualizarContadores();
       renderEquipos();
     }
@@ -1360,22 +1269,6 @@
       document.getElementById("cntDes").textContent = state.equipos.filter(e => e.status === "DESINCORPORADO").length;
     }
 
-    function toggleMenuTarjeta(event, menuId) {
-      event.stopPropagation();
-      const target = document.getElementById(menuId);
-      const estabaAbierto = target && target.classList.contains("open");
-      cerrarMenusTarjeta();
-      if (target && !estabaAbierto) {
-        target.classList.add("open");
-      }
-    }
-
-    function cerrarMenusTarjeta() {
-      document.querySelectorAll(".card-dropdown.open").forEach(m => m.classList.remove("open"));
-    }
-
-    document.addEventListener("click", () => cerrarMenusTarjeta());
-
     function renderEquipos() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").toUpperCase() === "ADMIN";
@@ -1393,7 +1286,7 @@
         return;
       }
 
-      grid.innerHTML = filtrados.map((eq, idx) => {
+      grid.innerHTML = filtrados.map(eq => {
         const st = eq.status || "OPERATIVO";
         const badgeClass = st === "PRESENTA_FALLA" ? "badge-fail" : (st === "DESINCORPORADO" ? "badge-out" : "badge-ok");
         const badgeText = st === "PRESENTA_FALLA" ? "Presenta Falla" : (st === "DESINCORPORADO" ? "Desincorporado" : "Operativo");
@@ -1401,7 +1294,6 @@
         const descLimpia = String(eq.caracteristicas || "").replace(/\s*\n+\s*/g, " • ");
         const fechaProx = formatearFechaCorta(eq.fechaProximaActividad);
         const fechaUlt = formatearFechaCorta(eq.fechaUltimoMtto);
-        const menuId = `card-menu-${idx}`;
 
         return `
           <div class="card clickable" onclick="abrirDetalleEquipo('${codeEsc}')">
@@ -1417,18 +1309,11 @@
             <div class="eq-last-mtto">
               <strong style="color:var(--text);">Último mtto:</strong> ${fechaUlt || "Sin registro"}${eq.motivoUltimoServicio ? ` (${eq.motivoUltimoServicio})` : ""}
             </div>
-            <div class="card-footer-dots" onclick="event.stopPropagation()">
-              <div class="card-menu-wrap">
-                <button type="button" class="btn-dots" title="Opciones" onclick="toggleMenuTarjeta(event, '${menuId}')">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-                </button>
-                <div id="${menuId}" class="card-dropdown">
-                  <button type="button" onclick="cerrarMenusTarjeta(); verHistorial('${codeEsc}')">📋 Historial</button>
-                  <button type="button" onclick="cerrarMenusTarjeta(); abrirSelectorMotivo('${codeEsc}')">＋ Reporte</button>
-                  <button type="button" onclick="cerrarMenusTarjeta(); abrirModalRepuestos('${codeEsc}')">🔧 Repuestos</button>
-                  ${esAdmin ? `<button type="button" onclick="cerrarMenusTarjeta(); editarEquipoModal('${codeEsc}')">✎ Editar</button>` : ""}
-                </div>
-              </div>
+            <div class="card-actions" onclick="event.stopPropagation()">
+              <button class="btn btn-secondary" onclick="verHistorial('${codeEsc}')">📋 Historial</button>
+              <button class="btn btn-primary" onclick="abrirSelectorMotivo('${codeEsc}')">＋ Reporte</button>
+              <button class="btn btn-secondary" onclick="abrirModalRepuestos('${codeEsc}')">🔧 Repuestos</button>
+              ${esAdmin ? `<button class="btn btn-secondary btn-edit-mini" title="Editar equipo" onclick="editarEquipoModal('${codeEsc}')">✎</button>` : ""}
             </div>
           </div>
         `;
@@ -1479,23 +1364,6 @@
       abrirModal("modalDetalleEquipo");
     }
 
-    function mostrarFormRepuesto(mostrar) {
-      const lista = document.getElementById("repListaAsignados");
-      const form = document.getElementById("repFormAgregar");
-      const btnMas = document.getElementById("btnToggleAgregarRepuesto");
-      if (!lista || !form || !btnMas) return;
-
-      if (mostrar) {
-        lista.classList.add("hidden");
-        form.classList.remove("hidden");
-        btnMas.classList.add("hidden");
-      } else {
-        form.classList.add("hidden");
-        lista.classList.remove("hidden");
-        btnMas.classList.remove("hidden");
-      }
-    }
-
     function abrirModalRepuestos(codigoEnc) {
       const eq = buscarEquipoExacto(codigoEnc);
       if (!eq) return;
@@ -1504,10 +1372,9 @@
       document.getElementById("repSubtitulo").textContent = `${eq.equipo} (${eq.ubicacion || "Sin ubicación"})`;
       document.getElementById("repCantidad").value = 1;
       document.getElementById("repNota").value = "";
-      mostrarFormRepuesto(false);
 
       const asignados = (state.equipoPartes || []).filter(p =>
-        String(p.codigo || "").trim().toLowerCase() === String(eq.codigo || "").trim().toLowerCase()
+        String(p.codigo || p.codigo_equipo || "").trim().toLowerCase() === String(eq.codigo || "").trim().toLowerCase()
       );
       const cont = document.getElementById("repListaAsignados");
       if (asignados.length === 0) {
@@ -1558,7 +1425,6 @@
         if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo guardar el repuesto");
         toast(res.message || "Repuesto asignado");
         await cargarDatos(false);
-        mostrarFormRepuesto(false);
         abrirModalRepuestos(encodeURIComponent(eq.codigo));
       } catch (e) {
         toast("Error: " + e.message);
@@ -1567,10 +1433,11 @@
         btn.textContent = "Guardar repuesto";
       }
     }
-function generarSiguienteIdParte() {
+
+    function generarSiguienteIdParte() {
       let maxNum = 0;
       (state.partesCatalogo || []).forEach(p => {
-        const raw = String(p.idParte || p.codigo || "").trim().toUpperCase();
+        const raw = String(p.idParte || p.id_parte || p.codigo || "").trim().toUpperCase();
         const m = raw.match(/(\d+)$/);
         if (m) {
           const n = parseInt(m[1], 10);
@@ -1607,17 +1474,17 @@ function generarSiguienteIdParte() {
         return;
       }
       cont.innerHTML = items.map(p => {
-        const id = p.idParte || p.codigo || "";
+        const id = p.idParte || p.id_parte || p.codigo || "";
         const idEsc = encodeURIComponent(id);
-        const stock = Number(p.stockActual ?? p.stock ?? 0);
-        const min = Number(p.stockMinimo ?? 0);
+        const stock = Number(p.stockActual ?? p.stock_actual ?? p.stock ?? 0);
+        const min = Number(p.stockMinimo ?? p.stock_minimo ?? 0);
         const bajo = stock <= min;
         return `
           <div class="history-item" style="display:flex;justify-content:space-between;align-items:center;cursor:default;">
             <div>
-              <strong>${id} • ${p.nombre || p.descripcion || ""}</strong>
+              <strong>${id} • ${p.nombre || p.nombre_parte || p.descripcion || ""}</strong>
               <div style="font-size:12px;color:${bajo ? '#fca5a5' : 'var(--muted)'};">
-                ${p.categoria || "General"} • Stock: <strong>${stock} ${p.unidad || "pz"}</strong> • $${Number(p.precioRef || 0).toFixed(2)} • Activo: ${p.activo || "SI"}
+                ${p.categoria || "General"} • Stock: <strong>${stock} ${p.unidad || "pz"}</strong> • $${Number(p.precioRef ?? p.precio_ref ?? 0).toFixed(2)} • Activo: ${p.activo || "SI"}
               </div>
             </div>
             <button class="btn btn-secondary" style="padding:6px 10px;" onclick="cargarParteForm('${idEsc}')">Editar</button>
@@ -1628,17 +1495,17 @@ function generarSiguienteIdParte() {
 
     function cargarParteForm(idEnc) {
       const id = decodeURIComponent(idEnc).toLowerCase();
-      const p = (state.partesCatalogo || []).find(x => String(x.idParte || x.codigo || "").toLowerCase() === id);
+      const p = (state.partesCatalogo || []).find(x => String(x.idParte || x.id_parte || x.codigo || "").toLowerCase() === id);
       if (!p) return;
-      document.getElementById("catFormTitulo").textContent = `EDITAR ${p.idParte || p.codigo}`;
-      document.getElementById("catIdParte").value = p.idParte || p.codigo || "";
+      document.getElementById("catFormTitulo").textContent = `EDITAR ${p.idParte || p.id_parte || p.codigo}`;
+      document.getElementById("catIdParte").value = p.idParte || p.id_parte || p.codigo || "";
       document.getElementById("catIdParte").disabled = true;
-      document.getElementById("catNombre").value = p.nombre || p.descripcion || "";
+      document.getElementById("catNombre").value = p.nombre || p.nombre_parte || p.descripcion || "";
       document.getElementById("catCategoria").value = p.categoria || "Eléctrico";
       document.getElementById("catUnidad").value = p.unidad || "pz";
-      document.getElementById("catStock").value = p.stockActual ?? p.stock ?? 0;
-      document.getElementById("catStockMin").value = p.stockMinimo ?? 2;
-      document.getElementById("catPrecio").value = p.precioRef ?? 0;
+      document.getElementById("catStock").value = p.stockActual ?? p.stock_actual ?? p.stock ?? 0;
+      document.getElementById("catStockMin").value = p.stockMinimo ?? p.stock_minimo ?? 2;
+      document.getElementById("catPrecio").value = p.precioRef ?? p.precio_ref ?? 0;
       document.getElementById("catActivo").value = String(p.activo || "SI").toUpperCase();
     }
 
@@ -1676,6 +1543,7 @@ function generarSiguienteIdParte() {
         btn.textContent = "Guardar en Catálogo";
       }
     }
+
     function verHistorial(codigoEnc) {
       const eq = buscarEquipoExacto(codigoEnc);
       if (!eq) return;
@@ -1858,13 +1726,6 @@ function generarSiguienteIdParte() {
       document.getElementById("motivoEquipoLabel").textContent = state.equipoPreseleccionadoMotivo
         ? `Equipo seleccionado: ${state.equipoPreseleccionadoMotivo.codigo} • ${state.equipoPreseleccionadoMotivo.equipo}`
         : "Selecciona el tipo de registro a realizar";
-
-      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
-      const btnDesinc = document.getElementById("btnMotivoDesincorporacion");
-      if (btnDesinc) {
-        btnDesinc.classList.toggle("hidden", !esAdmin);
-      }
-
       abrirModal("modalMotivo");
     }
 
