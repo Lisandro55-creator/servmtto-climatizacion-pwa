@@ -109,7 +109,43 @@ function procesarAccionPost(body) {
     if (action === "guardarUsuario") {
       return manejarGuardarUsuario(data.usuarioObj || data.usuario || data);
     }
-
+if (action === "guardarParteCatalogo") {
+        const p = data.parte || data || {};
+        if (!p.idParte || !p.nombre) {
+          return respuestaJson({ ok: false, error: "idParte y nombre son obligatorios" });
+        }
+        const ss = SpreadsheetApp.getActiveSpreadsheet();
+        const sheet = ss.getSheetByName("Partes_Catalogo") || ss.insertSheet("Partes_Catalogo");
+        if (sheet.getLastRow() === 0) {
+          sheet.appendRow(["idParte", "nombre", "categoria", "unidad", "stockActual", "stockMinimo", "precioRef", "activo"]);
+        }
+        const values = sheet.getDataRange().getValues();
+        const idBuscado = String(p.idParte).trim().toLowerCase();
+        let rowIndex = -1;
+        for (let i = 1; i < values.length; i++) {
+          if (String(values[i][0] || "").trim().toLowerCase() === idBuscado) {
+            rowIndex = i + 1;
+            break;
+          }
+        }
+        const fila = [
+          String(p.idParte).trim(),
+          String(p.nombre).trim(),
+          p.categoria || "General",
+          p.unidad || "pz",
+          Number(p.stockActual || 0),
+          Number(p.stockMinimo || 0),
+          Number(p.precioRef || 0),
+          p.activo || "SI"
+        ];
+        if (rowIndex > 0) {
+          sheet.getRange(rowIndex, 1, 1, fila.length).setValues([fila]);
+          return respuestaJson({ ok: true, message: `Repuesto ${p.idParte} actualizado` });
+        } else {
+          sheet.appendRow(fila);
+          return respuestaJson({ ok: true, message: `Repuesto ${p.idParte} agregado al catálogo` });
+        }
+      }
     return respuestaJson({
       ok: false,
       error: "Acción no reconocida: " + action
