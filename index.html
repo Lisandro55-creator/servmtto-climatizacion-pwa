@@ -1034,7 +1034,7 @@
 
       <div id="catStatusBanner" class="status-banner hidden"></div>
 
-      <div style="background:var(--surface-2);border:1px solid var(--border);padding:14px;border-radius:14px;">
+      <div style="background:var(--surface-2);border:1px solid var(--border);padding:14px;border-radius:14px;margin-bottom:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <span id="catFormTitulo" style="font-size:12px;font-weight:800;color:var(--accent);">NUEVO REPUESTO</span>
           <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="limpiarFormCatalogo()">Limpiar</button>
@@ -1061,6 +1061,13 @@
 
         <button id="btnGuardarCatalogo" class="btn btn-primary btn-full" onclick="guardarParteCatalogo()">Guardar en Catálogo</button>
       </div>
+
+      <div class="field">
+        <label>Buscar en catálogo (nombre o código)</label>
+        <input id="catBuscarInput" class="input" placeholder="Ej. Bombón, Capacitor, PRT-001..." oninput="renderListaCatalogo()" />
+      </div>
+
+      <div id="catListaItems" style="display:grid;gap:8px;"></div>
     </div>
   </div>
 
@@ -1707,19 +1714,116 @@
       document.getElementById("catIdParte").value = generarSiguienteIdParte();
       document.getElementById("catNombre").value = "";
       document.getElementById("catActivo").value = "SI";
+      document.getElementById("btnGuardarCatalogo").textContent = "Guardar en Catálogo";
     }
 
     function abrirModalCatalogo() {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden gestionar el catálogo");
       const banner = document.getElementById("catStatusBanner");
       if (banner) {
         banner.className = "status-banner hidden";
         banner.textContent = "";
       }
+      const qEl = document.getElementById("catBuscarInput");
+      if (qEl) qEl.value = "";
       limpiarFormCatalogo();
+      renderListaCatalogo();
       abrirModal("modalCatalogo");
     }
 
+    function renderListaCatalogo() {
+      const cont = document.getElementById("catListaItems");
+      if (!cont) return;
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      const q = (document.getElementById("catBuscarInput")?.value || "").trim().toLowerCase();
+      const lista = (state.partesCatalogo || []).filter(p => {
+        if (!q) return true;
+        return String(p.idParte || "").toLowerCase().includes(q) ||
+               String(p.nombre || "").toLowerCase().includes(q);
+      });
+
+      if (lista.length === 0) {
+        cont.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:12px;text-align:center;background:var(--surface-2);border-radius:12px;">Sin repuestos que coincidan con la búsqueda.</div>`;
+        return;
+      }
+
+      cont.innerHTML = lista.map(p => {
+        const idParte = String(p.idParte || "").trim();
+        const nombre = String(p.nombre || "").trim();
+        const activo = String(p.activo || "SI").trim().toUpperCase();
+        const idEnc = encodeURIComponent(idParte);
+        const nomEnc = encodeURIComponent(nombre);
+        return `
+          <div class="history-item" style="cursor:default;margin-bottom:0;">
+            <div class="history-top" style="margin-bottom:2px;">
+              <div>
+                <strong>${nombre}</strong>
+                <div style="font-size:11.5px;color:var(--muted);">${idParte} • Activo: <strong style="color:${activo === "NO" ? "#f87171" : "var(--accent)"};">${activo}</strong></div>
+              </div>
+            </div>
+            ${esAdmin ? `
+              <div class="rep-item-actions" style="margin-top:8px;padding-top:8px;">
+                <button type="button" class="btn btn-secondary btn-xs" onclick="cargarParteCatalogoForm('${idEnc}')">✎ Editar</button>
+                <button type="button" class="btn btn-danger btn-xs" onclick="eliminarParteCatalogo('${idEnc}', '${nomEnc}')">🗑 Eliminar</button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function cargarParteCatalogoForm(idEnc) {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden editar el catálogo");
+      const idBuscado = decodeURIComponent(idEnc).trim().toLowerCase();
+      const parte = (state.partesCatalogo || []).find(p => String(p.idParte || "").trim().toLowerCase() === idBuscado);
+      if (!parte) return toast("Repuesto no encontrado en catálogo");
+
+      document.getElementById("catFormTitulo").textContent = `EDITAR REPUESTO • ${parte.idParte}`;
+      document.getElementById("catIdParte").value = parte.idParte;
+      document.getElementById("catIdParte").disabled = true;
+      document.getElementById("catNombre").value = parte.nombre || "";
+      document.getElementById("catActivo").value = String(parte.activo || "SI").trim().toUpperCase() === "NO" ? "NO" : "SI";
+      document.getElementById("btnGuardarCatalogo").textContent = "Guardar Cambios";
+      setTimeout(() => { document.getElementById("catNombre")?.focus(); }, 60);
+    }
+
+    async function eliminarParteCatalogo(idEnc, nomEnc) {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden eliminar del catálogo");
+      const idParte = decodeURIComponent(idEnc);
+      const nombre = decodeURIComponent(nomEnc);
+      if (!confirm(`¿Seguro que deseas eliminar "${nombre}" (${idParte}) del catálogo?`)) return;
+
+      const banner = document.getElementById("catStatusBanner");
+      try {
+        const res = await apiWrite({
+          action: "eliminarParteCatalogo",
+          idParte: idParte
+        });
+        if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo eliminar del catálogo");
+        const msg = res.message || `Repuesto ${idParte} eliminado del catálogo`;
+        if (banner) {
+          banner.className = "status-banner success";
+          banner.textContent = `✓ ${msg}`;
+        }
+        toast(msg);
+        await cargarDatos(false);
+        limpiarFormCatalogo();
+        renderListaCatalogo();
+      } catch (e) {
+        if (banner) {
+          banner.className = "status-banner error";
+          banner.textContent = `Error: ${e.message}`;
+        }
+        toast("Error: " + e.message);
+      }
+    }
+
     async function guardarParteCatalogo() {
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").trim().toUpperCase() === "ADMIN";
+      if (!esAdmin) return toast("Solo los administradores pueden guardar en el catálogo");
       const idParte = document.getElementById("catIdParte").value.trim();
       const nombre = document.getElementById("catNombre").value.trim();
       const banner = document.getElementById("catStatusBanner");
@@ -1746,6 +1850,7 @@
         toast(msg);
         await cargarDatos(false);
         limpiarFormCatalogo();
+        renderListaCatalogo();
       } catch (e) {
         if (banner) {
           banner.className = "status-banner error";
