@@ -295,6 +295,75 @@
       padding: 8px 11px;
     }
 
+    /* Menú contextual ⋮ en tarjetas */
+    .card-head-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .card-menu-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .card-kebab-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .card-kebab-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .card-dropdown {
+      position: absolute;
+      top: 34px;
+      right: 0;
+      min-width: 170px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      padding: 5px;
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .card-dropdown.open {
+      display: flex;
+    }
+    .card-dropdown button {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-dropdown button:hover {
+      background: var(--surface-3);
+      color: #34D399;
+    }
+
     .btn {
       border: none;
       border-radius: 11px;
@@ -1299,7 +1368,18 @@
           <div class="card clickable" onclick="abrirDetalleEquipo('${codeEsc}')">
             <div class="card-head">
               <div class="eq-title-line">${eq.codigo} • ${eq.equipo}</div>
-              <span class="badge ${badgeClass}">${badgeText}</span>
+              <div class="card-head-right" onclick="event.stopPropagation()">
+                <span class="badge ${badgeClass}">${badgeText}</span>
+                <div class="card-menu-wrap">
+                  <button type="button" class="card-kebab-btn" title="Opciones" onclick="toggleCardMenu(event, this)">⋮</button>
+                  <div class="card-dropdown">
+                    <button type="button" onclick="cerrarMenusTarjeta(); verHistorial('${codeEsc}')">📋 Historial</button>
+                    <button type="button" onclick="cerrarMenusTarjeta(); abrirSelectorMotivo('${codeEsc}')">＋ Reporte</button>
+                    <button type="button" onclick="cerrarMenusTarjeta(); abrirModalRepuestos('${codeEsc}')">🔧 Repuestos</button>
+                    ${esAdmin ? `<button type="button" onclick="cerrarMenusTarjeta(); editarEquipoModal('${codeEsc}')">✎ Editar</button>` : ""}
+                  </div>
+                </div>
+              </div>
             </div>
             ${descLimpia ? `<div class="eq-desc">${descLimpia}</div>` : ""}
             <div class="eq-bottom-meta">
@@ -1309,16 +1389,24 @@
             <div class="eq-last-mtto">
               <strong style="color:var(--text);">Último mtto:</strong> ${fechaUlt || "Sin registro"}${eq.motivoUltimoServicio ? ` (${eq.motivoUltimoServicio})` : ""}
             </div>
-            <div class="card-actions" onclick="event.stopPropagation()">
-              <button class="btn btn-secondary" onclick="verHistorial('${codeEsc}')">📋 Historial</button>
-              <button class="btn btn-primary" onclick="abrirSelectorMotivo('${codeEsc}')">＋ Reporte</button>
-              <button class="btn btn-secondary" onclick="abrirModalRepuestos('${codeEsc}')">🔧 Repuestos</button>
-              ${esAdmin ? `<button class="btn btn-secondary btn-edit-mini" title="Editar equipo" onclick="editarEquipoModal('${codeEsc}')">✎</button>` : ""}
-            </div>
           </div>
         `;
       }).join("");
     }
+
+    function cerrarMenusTarjeta() {
+      document.querySelectorAll(".card-dropdown.open").forEach(m => m.classList.remove("open"));
+    }
+
+    function toggleCardMenu(ev, btn) {
+      ev.stopPropagation();
+      const menu = btn.nextElementSibling;
+      const estabaAbierto = menu && menu.classList.contains("open");
+      cerrarMenusTarjeta();
+      if (menu && !estabaAbierto) menu.classList.add("open");
+    }
+
+    document.addEventListener("click", () => cerrarMenusTarjeta());
 
     function buscarEquipoExacto(codigoEnc) {
       if (!codigoEnc) return null;
