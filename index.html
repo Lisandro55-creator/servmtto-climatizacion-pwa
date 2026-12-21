@@ -604,6 +604,69 @@
       padding: 24px;
     }
 
+    .btn-subtle-fotos {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .btn-subtle-fotos:hover { background: rgba(16, 185, 129, 0.12); }
+
+    .carousel-track {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      border-radius: 14px;
+      background: #070b10;
+      border: 1px solid var(--border);
+    }
+    .carousel-track::-webkit-scrollbar { display: none; }
+
+    .carousel-slide {
+      flex: 0 0 100%;
+      scroll-snap-align: start;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 280px;
+      max-height: 58vh;
+    }
+    .carousel-slide img {
+      width: 100%;
+      height: 100%;
+      max-height: 58vh;
+      object-fit: contain;
+    }
+    .carousel-dots {
+      display: flex;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 12px;
+    }
+    .carousel-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border);
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+    .carousel-dot.active {
+      width: 22px;
+      background: var(--accent);
+    }
+
     .hidden { display: none !important; }
 
     /* Responsive móvil */
@@ -814,6 +877,12 @@
             <label>Observaciones adicionales</label>
             <textarea id="srvObs" class="textarea" rows="2" style="min-height:58px;" placeholder="Observaciones adicionales..."></textarea>
           </div>
+
+          <div class="field">
+            <label>Fotos del proceso (mínimo 6 recomendadas)</label>
+            <input id="srvFotosInput" class="input" type="file" accept="image/*" capture="environment" multiple onchange="previsualizarFotosSrv()" />
+            <div id="srvFotosPreview" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted);"></div>
+          </div>
         </div>
 
         <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
@@ -868,6 +937,11 @@
         <div id="detHistGrupoObservaciones" class="field">
           <label>Observaciones</label>
           <div id="detHistObservaciones" class="detail-box">—</div>
+          <div style="margin-top:8px;display:flex;justify-content:flex-end;">
+            <button type="button" id="btnAbrirFotosHist" class="btn-subtle-fotos" onclick="abrirModalFotosHistorial()">
+              📷 FOTOS (<span id="histFotosCount">0</span>)
+            </button>
+          </div>
         </div>
         <div id="detHistGrupoProximo" class="field">
           <label>Próximo mantenimiento</label>
@@ -1230,6 +1304,22 @@
     </div>
   </div>
 
+  <!-- MODAL FOTOS DEL MANTENIMIENTO (CARRUSEL DESLIZABLE) -->
+  <div id="modalFotos" class="modal-backdrop">
+    <div class="modal" style="max-width:min(540px, calc(100vw - 24px));">
+      <div class="modal-header">
+        <div>
+          <h2 id="fotosModalTitulo" class="modal-title">Fotos del mantenimiento</h2>
+          <div id="fotosModalSub" style="font-size:12.5px;color:var(--muted);">1 / 1</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="cerrarModal('modalFotos')">✕</button>
+      </div>
+
+      <div id="fotosCarouselTrack" class="carousel-track" onscroll="actualizarPuntosCarrusel()"></div>
+      <div id="fotosCarouselDots" class="carousel-dots"></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -1256,6 +1346,8 @@
     let _historialActualItems = [];
     let _historialActualEquipo = null;
     let _registroHistorialSeleccionado = null;
+    let _fotosSrvPreparadas = [];
+    let _fotosHistorialActual = [];
 
     function formatearFechaCorta(valor) {
       if (valor === null || valor === undefined) return "";
@@ -2049,6 +2141,77 @@
       }
     }
 
+    async function comprimirImagen(file, maxW = 1280, quality = 0.72) {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, maxW / bitmap.width);
+      const w = Math.round(bitmap.width * scale);
+      const h = Math.round(bitmap.height * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/jpeg", quality);
+      return { name: file.name.replace(/\.\w+$/, ".jpg"), base64: dataUrl.split(",")[1], preview: dataUrl };
+    }
+
+    async function previsualizarFotosSrv() {
+      const input = document.getElementById("srvFotosInput");
+      const files = Array.from((input && input.files) || []);
+      _fotosSrvPreparadas = await Promise.all(files.map(f => comprimirImagen(f)));
+      const prev = document.getElementById("srvFotosPreview");
+      if (!prev) return;
+      if (_fotosSrvPreparadas.length === 0) { prev.innerHTML = ""; return; }
+      const aviso = _fotosSrvPreparadas.length < 6
+        ? `<div style="width:100%;color:#fbbf24;">Seleccionadas ${_fotosSrvPreparadas.length} (se recomiendan al menos 6).</div>`
+        : `<div style="width:100%;color:var(--accent);">✓ ${_fotosSrvPreparadas.length} fotos listas</div>`;
+      prev.innerHTML = aviso + _fotosSrvPreparadas.map(p =>
+        `<img src="${p.preview}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />`
+      ).join("");
+    }
+
+    function parsearFotosRegistro(r) {
+      if (Array.isArray(r.fotos) && r.fotos.length) return r.fotos;
+      const raw = String(r.fotosUrls || r.fotos || "");
+      return raw.split(/[\n,|]+/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function abrirModalFotosHistorial() {
+      const urls = _fotosHistorialActual || [];
+      if (!urls.length) return toast("Este mantenimiento no tiene fotos adjuntas");
+      const eq = _historialActualEquipo;
+      const r = _registroHistorialSeleccionado;
+      document.getElementById("fotosModalTitulo").textContent = `Fotos • ${eq ? eq.codigo : ""}`;
+      document.getElementById("fotosModalSub").textContent = `${r ? r.fechaServicio : ""} • 1 / ${urls.length}`;
+
+      const track = document.getElementById("fotosCarouselTrack");
+      track.innerHTML = urls.map((u, i) =>
+        `<div class="carousel-slide"><img src="${u}" alt="Foto ${i + 1}" loading="lazy" /></div>`
+      ).join("");
+      track.scrollLeft = 0;
+
+      const dots = document.getElementById("fotosCarouselDots");
+      dots.innerHTML = urls.map((_, i) =>
+        `<button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" onclick="irAFoto(${i})" aria-label="Foto ${i + 1}"></button>`
+      ).join("");
+
+      abrirModal("modalFotos");
+    }
+
+    function irAFoto(idx) {
+      const track = document.getElementById("fotosCarouselTrack");
+      track.scrollTo({ left: idx * track.clientWidth, behavior: "smooth" });
+    }
+
+    function actualizarPuntosCarrusel() {
+      const track = document.getElementById("fotosCarouselTrack");
+      const total = _fotosHistorialActual.length;
+      if (!total || !track.clientWidth) return;
+      const idx = Math.min(total - 1, Math.max(0, Math.round(track.scrollLeft / track.clientWidth)));
+      document.querySelectorAll("#fotosCarouselDots .carousel-dot").forEach((d, i) => d.classList.toggle("active", i === idx));
+      const r = _registroHistorialSeleccionado;
+      document.getElementById("fotosModalSub").textContent = `${r ? r.fechaServicio : ""} • ${idx + 1} / ${total}`;
+    }
+
     function abrirDetalleHistorial(idx) {
       const r = _historialActualItems[idx];
       const eq = _historialActualEquipo;
@@ -2078,6 +2241,9 @@
       document.getElementById("detHistGrupoObservaciones").classList.toggle("hidden", esFalla);
       document.getElementById("detHistGrupoProximo").classList.toggle("hidden", esFalla || !fechaProx);
       document.getElementById("detHistGrupoPrioridad").classList.toggle("hidden", !esFalla);
+      _fotosHistorialActual = parsearFotosRegistro(r);
+      const countEl = document.getElementById("histFotosCount");
+      if (countEl) countEl.textContent = _fotosHistorialActual.length;
       if (esFalla) document.getElementById("detHistPrioridad").textContent = r.prioridad || "Media";
       else {
         document.getElementById("detHistRepuestos").textContent = repuestosTxt;
@@ -2191,6 +2357,11 @@
       document.getElementById("srvRepuestos").value = "";
       document.getElementById("srvObs").value = "";
       document.getElementById("srvFrecuencia").value = "90";
+      _fotosSrvPreparadas = [];
+      const fInput = document.getElementById("srvFotosInput");
+      if (fInput) fInput.value = "";
+      const fPrev = document.getElementById("srvFotosPreview");
+      if (fPrev) fPrev.innerHTML = "";
       setPrioridad("Media");
       document.getElementById("bloqueFalla").classList.toggle("hidden", !esFalla);
       document.getElementById("bloqueMtto").classList.toggle("hidden", esFalla);
@@ -2275,7 +2446,7 @@
         servicio = { idServicio: "SRV-" + Date.now(), codigo: eq.codigo, equipo: eq.equipo, motivoOSrvicio: state.motivoActual, fechaServicio: fecha, proximaActividad: proxAct, fechaProximaActividad: fechaProx, observaciones: obsConsolidadas, usuario: usuarioNombre, prioridad: "", descripcion: trabajo };
       }
       try {
-        const res = await apiWrite({ action: "guardarServicio", equipo: equipoActualizado, servicio });
+        const res = await apiWrite({ action: "guardarServicio", equipo: equipoActualizado, servicio, fotos: _fotosSrvPreparadas });
         if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo guardar");
         cerrarModal("modalServicio");
         toast(res.message || "Registro guardado correctamente");
