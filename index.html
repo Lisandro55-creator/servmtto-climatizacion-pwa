@@ -865,6 +865,10 @@
           <label>Repuestos</label>
           <div id="detHistRepuestos" class="detail-box">—</div>
         </div>
+        <div id="detHistGrupoObservaciones" class="field">
+          <label>Observaciones</label>
+          <div id="detHistObservaciones" class="detail-box">—</div>
+        </div>
         <div id="detHistGrupoProximo" class="field">
           <label>Próximo mantenimiento</label>
           <div id="detHistProximo" class="detail-box">—</div>
@@ -2068,14 +2072,16 @@
       document.getElementById("detHistAdminBtns").classList.toggle("hidden", !esAdmin);
       document.getElementById("detHistEquipoTitulo").textContent = `${eq.codigo} • ${eq.equipo}`;
       document.getElementById("detHistSubtitulo").textContent = `${motivo} • ${fechaSrv}`;
-      document.getElementById("detHistDesc").textContent = obsExtra && obsExtra !== descPrincipal ? `${descPrincipal} (${obsExtra})` : descPrincipal;
+      document.getElementById("detHistDesc").textContent = descPrincipal;
       document.getElementById("detHistUsuario").textContent = resolverNombreUsuario(r.usuario);
       document.getElementById("detHistGrupoRepuestos").classList.toggle("hidden", esFalla);
+      document.getElementById("detHistGrupoObservaciones").classList.toggle("hidden", esFalla);
       document.getElementById("detHistGrupoProximo").classList.toggle("hidden", esFalla || !fechaProx);
       document.getElementById("detHistGrupoPrioridad").classList.toggle("hidden", !esFalla);
       if (esFalla) document.getElementById("detHistPrioridad").textContent = r.prioridad || "Media";
       else {
         document.getElementById("detHistRepuestos").textContent = repuestosTxt;
+        document.getElementById("detHistObservaciones").textContent = obsExtra || "Sin observaciones adicionales";
         document.getElementById("detHistProximo").textContent = fechaProx ? `${r.proximaActividad || "Mantenimiento preventivo"} (${fechaProx})` : "No aplica";
       }
       abrirModal("modalDetalleHistorial");
