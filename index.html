@@ -1413,6 +1413,16 @@
             .procesarAccionPost(payloadObj);
         });
       }
+      const tieneFotos = Array.isArray(payloadObj && payloadObj.fotos) && payloadObj.fotos.length > 0;
+      if (tieneFotos) {
+        const res = await fetch(state.scriptUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payloadObj),
+          redirect: "follow"
+        });
+        return await res.json();
+      }
       const url = `${state.scriptUrl}?payload=${encodeURIComponent(JSON.stringify(payloadObj))}`;
       const res = await fetch(url, { method: "GET" });
       return await res.json();
