@@ -1404,7 +1404,7 @@
       return await res.json();
     }
 
-    async function apiWrite(payloadObj) {
+   async function apiWrite(payloadObj) {
       if (window.google && google.script && google.script.run) {
         return new Promise((resolve, reject) => {
           google.script.run
@@ -1427,6 +1427,72 @@
       const res = await fetch(url, { method: "GET" });
       return await res.json();
     }
+
+    async function comprimirImagen(file, maxW = 900, quality = 0.6) {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, maxW / bitmap.width);
+      const w = Math.round(bitmap.width * scale);
+      const h = Math.round(bitmap.height * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/jpeg", quality);
+      return { name: file.name.replace(/\.\w+$/, ".jpg"), base64: dataUrl.split(",")[1], preview: dataUrl };
+    }
+```[cite: 6]
+
+#### B. Campos de Observaciones y Fotos en `#detHistVistaEdicion` (reemplazar ese `div`)
+```html
+      <div id="detHistVistaEdicion" class="hidden">
+        <div class="field">
+          <label>Fecha (dd-MM-yyyy)</label>
+          <input id="editHistFecha" class="input" />
+        </div>
+        <div class="field">
+          <label>Descripción</label>
+          <textarea id="editHistDesc" class="textarea"></textarea>
+        </div>
+        <div id="editHistGrupoRepuestos" class="field">
+          <label>Repuestos</label>
+          <textarea id="editHistRepuestos" class="textarea" rows="2" style="min-height:58px;"></textarea>
+        </div>
+        <div id="editHistGrupoObservaciones" class="field">
+          <label>Observaciones adicionales</label>
+          <textarea id="editHistObservaciones" class="textarea" rows="2" style="min-height:58px;" placeholder="Observaciones adicionales..."></textarea>
+        </div>
+        <div id="editHistGrupoProximo" class="field">
+          <label>Próximo mantenimiento (dd-MM-yyyy)</label>
+          <input id="editHistProximo" class="input" placeholder="Ej. 05-03-2027" />
+        </div>
+        <div id="editHistGrupoPrioridad" class="field hidden">
+          <label>Prioridad</label>
+          <select id="editHistPrioridad" class="select">
+            <option value="Alta">Alta</option>
+            <option value="Media">Media</option>
+            <option value="Baja">Baja</option>
+          </select>
+        </div>
+        <div id="editHistGrupoFotos" class="field">
+          <label>Fotos actuales</label>
+          <div id="editHistFotosActuales" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"></div>
+          <label>Agregar fotos nuevas</label>
+          <input id="editHistFotosInput" class="input" type="file" accept="image/*" multiple onchange="previsualizarFotosEdicionHist()" />
+          <div id="editHistFotosPreview" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+          <button class="btn btn-secondary" onclick="cancelarEdicionHistorial()">Cancelar</button>
+          <button id="btnGuardarEdicionHist" class="btn btn-primary" onclick="guardarEdicionHistorial()">Guardar Cambios</button>
+        </div>
+      </div>
+```[cite: 6]
+
+#### C. Variables y funciones JS de edición + lotes en `guardarServicio`
+Agrega estas variables junto a `_fotosHistorialActual`:
+```javascript
+    let _fotosEditConservadas = [];
+    let _fotosEditEliminadas = [];
+    let _fotosEditNuevas = [];
 
     async function cargarDatos(notificar = false) {
       const statusEl = document.getElementById("syncLoginStatus");
@@ -2263,6 +2329,41 @@
       abrirModal("modalDetalleHistorial");
     }
 
+    function renderFotosEdicionHistorial() {
+      const cont = document.getElementById("editHistFotosActuales");
+      if (!cont) return;
+      if (!_fotosEditConservadas.length) {
+        cont.innerHTML = `<span style="font-size:12px;color:var(--muted);">Sin fotos conservadas.</span>`;
+        return;
+      }
+      cont.innerHTML = _fotosEditConservadas.map((url, idx) => `
+        <div style="position:relative;width:68px;height:68px;">
+          <img src="${url}" style="width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />
+          <button type="button" onclick="quitarFotoExistenteEdicion(${idx})"
+            style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:999px;border:none;background:#ef4444;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
+        </div>
+      `).join("");
+    }
+
+    function quitarFotoExistenteEdicion(idx) {
+      const url = _fotosEditConservadas[idx];
+      if (!url) return;
+      _fotosEditConservadas.splice(idx, 1);
+      _fotosEditEliminadas.push(url);
+      renderFotosEdicionHistorial();
+    }
+
+    async function previsualizarFotosEdicionHist() {
+      const input = document.getElementById("editHistFotosInput");
+      const files = Array.from((input && input.files) || []);
+      _fotosEditNuevas = await Promise.all(files.map(f => comprimirImagen(f, 900, 0.6)));
+      const prev = document.getElementById("editHistFotosPreview");
+      if (!prev) return;
+      prev.innerHTML = _fotosEditNuevas.map(p =>
+        `<img src="${p.preview}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />`
+      ).join("");
+    }
+
     function activarEdicionHistorial() {
       const r = _registroHistorialSeleccionado;
       if (!r) return;
@@ -2270,24 +2371,33 @@
       const esFalla = motivo.toLowerCase().includes("falla");
       const esDesinc = motivo === "Desincorporación";
       let repuestosTxt = "";
-      String(r.observaciones || "").split("|").map(p => p.trim()).forEach(p => {
+      const obsExtra = [];
+      String(r.observaciones || "").split("|").map(p => p.trim()).filter(Boolean).forEach(p => {
         if (/^repuestos:/i.test(p)) repuestosTxt = p.replace(/^repuestos:\s*/i, "").trim();
+        else if (!/^trabajo:/i.test(p)) obsExtra.push(p);
       });
       document.getElementById("editHistFecha").value = formatearFechaCorta(r.fechaServicio);
-      document.getElementById("editHistDesc").value = r.descripcion || r.observaciones || "";
+      document.getElementById("editHistDesc").value = r.descripcion || "";
       document.getElementById("editHistRepuestos").value = repuestosTxt;
+      document.getElementById("editHistObservaciones").value = obsExtra.join(" • ");
       document.getElementById("editHistProximo").value = formatearFechaCorta(r.fechaProximaActividad);
       document.getElementById("editHistPrioridad").value = r.prioridad || "Media";
       document.getElementById("editHistGrupoRepuestos").classList.toggle("hidden", esFalla);
+      document.getElementById("editHistGrupoObservaciones").classList.toggle("hidden", esFalla);
       document.getElementById("editHistGrupoProximo").classList.toggle("hidden", esFalla || esDesinc);
       document.getElementById("editHistGrupoPrioridad").classList.toggle("hidden", !esFalla);
+
+      _fotosEditConservadas = parsearFotosRegistro(r).slice();
+      _fotosEditEliminadas = [];
+      _fotosEditNuevas = [];
+      const fInput = document.getElementById("editHistFotosInput");
+      if (fInput) fInput.value = "";
+      const fPrev = document.getElementById("editHistFotosPreview");
+      if (fPrev) fPrev.innerHTML = "";
+      renderFotosEdicionHistorial();
+
       document.getElementById("detHistVistaLectura").classList.add("hidden");
       document.getElementById("detHistVistaEdicion").classList.remove("hidden");
-    }
-
-    function cancelarEdicionHistorial() {
-      document.getElementById("detHistVistaEdicion").classList.add("hidden");
-      document.getElementById("detHistVistaLectura").classList.remove("hidden");
     }
 
     async function guardarEdicionHistorial() {
@@ -2299,17 +2409,46 @@
       const fechaServicio = formatearFechaCorta(document.getElementById("editHistFecha").value.trim()) || formatearFechaCorta(r.fechaServicio);
       const descripcion = document.getElementById("editHistDesc").value.trim();
       const repuestos = document.getElementById("editHistRepuestos").value.trim();
+      const obsAdicional = document.getElementById("editHistObservaciones").value.trim();
       const fechaProximaActividad = esFalla ? "" : formatearFechaCorta(document.getElementById("editHistProximo").value.trim());
       const prioridad = esFalla ? document.getElementById("editHistPrioridad").value : "";
-      const observaciones = esFalla ? "" : [descripcion ? `Trabajo: ${descripcion}` : "", repuestos ? `Repuestos: ${repuestos}` : ""].filter(Boolean).join(" | ");
+      const observaciones = esFalla
+        ? ""
+        : [descripcion ? `Trabajo: ${descripcion}` : "", repuestos ? `Repuestos: ${repuestos}` : "", obsAdicional].filter(Boolean).join(" | ");
+
       const btn = document.getElementById("btnGuardarEdicionHist");
       btn.disabled = true; btn.textContent = "Guardando...";
       try {
         const res = await apiWrite({
           action: "editarServicio",
-          servicio: { ...r, fechaServicio, descripcion, observaciones, fechaProximaActividad, proximaActividad: fechaProximaActividad ? (r.proximaActividad || "Mantenimiento preventivo") : "", prioridad }
+          fotosEliminadas: _fotosEditEliminadas,
+          servicio: {
+            ...r,
+            fechaServicio,
+            descripcion,
+            observaciones,
+            fechaProximaActividad,
+            proximaActividad: fechaProximaActividad ? (r.proximaActividad || "Mantenimiento preventivo") : "",
+            prioridad,
+            fotos_urls: _fotosEditConservadas.join(" | ")
+          }
         });
         if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo actualizar");
+
+        const tamanoLote = 2;
+        for (let i = 0; i < _fotosEditNuevas.length; i += tamanoLote) {
+          const lote = _fotosEditNuevas.slice(i, i + tamanoLote);
+          btn.textContent = `Subiendo fotos (${Math.min(i + lote.length, _fotosEditNuevas.length)}/${_fotosEditNuevas.length})...`;
+          const resLote = await apiWrite({
+            action: "adjuntarFotosServicio",
+            idServicio: r.idServicio,
+            codigo: eq.codigo,
+            fechaServicio,
+            fotos: lote
+          });
+          if (resLote && !resLote.ok) throw new Error(resLote.error || "Error subiendo fotos nuevas");
+        }
+
         cerrarModal("modalDetalleHistorial");
         toast(res.message || "Registro actualizado");
         await cargarDatos(false);
@@ -2456,14 +2595,92 @@
         servicio = { idServicio: "SRV-" + Date.now(), codigo: eq.codigo, equipo: eq.equipo, motivoOSrvicio: state.motivoActual, fechaServicio: fecha, proximaActividad: proxAct, fechaProximaActividad: fechaProx, observaciones: obsConsolidadas, usuario: usuarioNombre, prioridad: "", descripcion: trabajo };
       }
       try {
-        const res = await apiWrite({ action: "guardarServicio", equipo: equipoActualizado, servicio, fotos: _fotosSrvPreparadas });
+        const fotosPendientes = Array.isArray(_fotosSrvPreparadas) ? _fotosSrvPreparadas.slice() : [];
+        const tamanoLote = 2;
+        const primerLote = fotosPendientes.slice(0, tamanoLote);
+
+        const res = await apiWrite({
+          action: "guardarServicio",
+          equipo: equipoActualizado,
+          servicio,
+          fotos: primerLote
+        });
         if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo guardar");
+
+        let totalSubidas = Array.isArray(res.fotosUrls) ? res.fotosUrls.length : primerLote.length;
+        for (let i = tamanoLote; i < fotosPendientes.length; i += tamanoLote) {
+          const lote = fotosPendientes.slice(i, i + tamanoLote);
+          btn.textContent = `Subiendo fotos (${Math.min(i + lote.length, fotosPendientes.length)}/${fotosPendientes.length})...`;
+          const resLote = await apiWrite({
+            action: "adjuntarFotosServicio",
+            idServicio: servicio.idServicio,
+            codigo: eq.codigo,
+            fechaServicio: fecha,
+            fotos: lote
+          });
+          if (resLote && resLote.ok) {
+            totalSubidas += Array.isArray(resLote.fotosUrls) ? resLote.fotosUrls.length : lote.length;
+          }
+        }
+
         cerrarModal("modalServicio");
-        toast(res.message || "Registro guardado correctamente");
+        toast(totalSubidas ? `Servicio guardado con ${totalSubidas} foto(s)` : (res.message || "Registro guardado correctamente"));
         await cargarDatos(false);
       } catch (e) { toast("Error: " + e.message); }
       finally { btn.disabled = false; btn.textContent = "Guardar"; }
+```[cite: 6]
+
+---
+
+### 2. Cambios en `Código.gs`
+Reemplaza `manejarEditarServicio` por esta versión (conserva `fotos_urls` y mueve a papelera en Drive las URLs eliminadas sin romper si ya no existen):
+```javascript
+function manejarEditarServicio(data) {
+  const ss = obtenerSpreadsheet_();
+  const srv = data.servicio || {};
+  const eliminadas = Array.isArray(data.fotosEliminadas) ? data.fotosEliminadas : [];
+  const hoja = ss.getSheetByName("Servicios");
+  if (!hoja) return { ok: false, error: "No existe la hoja Servicios" };
+
+  eliminadas.forEach(function(url) {
+    const match = String(url || "").match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (!match) return;
+    try {
+      DriveApp.getFileById(match[1]).setTrashed(true);
+    } catch (_) {}
+  });
+
+  const values = hoja.getDataRange().getValues();
+  const headers = values[0];
+  const idxId = headers.indexOf("idServicio");
+  for (let r = 1; r < values.length; r++) {
+    if (String(values[r][idxId]) === String(srv.idServicio)) {
+      for (let c = 0; c < headers.length; c++) {
+        const h = headers[c];
+        if (h === "idServicio") continue;
+        if (h === "fotos_urls" && Object.prototype.hasOwnProperty.call(srv, "fotos_urls")) {
+          hoja.getRange(r + 1, c + 1).setValue(srv.fotos_urls);
+        } else if (Object.prototype.hasOwnProperty.call(srv, h)) {
+          hoja.getRange(r + 1, c + 1).setValue(srv[h]);
+        }
+      }
+      return { ok: true, message: "Registro actualizado" };
     }
+  }
+  return { ok: false, error: "Registro no encontrado" };
+}
+```[cite: 7]
+
+### Verificación rápida
+1. Guarda `Código.gs` y publica **Nueva versión** en *Implementar → Administrar implementaciones*[cite: 7].
+2. Sube `index_3.html` (o `index.html`) a GitHub Pages y recarga con caché limpia[cite: 6].
+3. Abre un registro en **Historial → Editar**: verifica que **Observaciones adicionales** y **Repuestos** carguen sin borrarse, quita 1 foto, agrega 2 nuevas y guarda; confirma que en `Servicios.fotos_urls` queden las conservadas más las nuevas[cite: 6, 7].
+
+<ElicitationsGroup message="Si quieres ajustar algún detalle extra del flujo:">
+  <Elicitation label="No borrar de Drive" query="¿Cómo evito que al quitar una foto en Editar se mueva a la papelera de Drive?"/>
+  <Elicitation label="Permitir borrar falla" query="¿Cómo habilito también agregar o quitar fotos en registros de falla?"/>
+  <Elicitation label="Sincronizar equipo" query="¿Debo actualizar también la columna observaciones de Equipos al editar un servicio?"/>
+</ElicitationsGroup>
 
     function generarSiguienteCodigo() {
       let maxNum = 0;
