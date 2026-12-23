@@ -1293,11 +1293,20 @@
     }
 
     function abrirModalRepuestos(codeEnc) {
-      const eq = buscarEquipoExacto(codeEnc); if (!eq) return; state.equipoRepuestosActual = eq;
-      document.getElementById("repTitulo").textContent = `Repuestos • ${eq.codigo}`;
-     const asignados = (state.equipoPartes || []).filter(a => String(a.codigo || a.codigo_equipo || "").trim().toLowerCase() === String(eq.codigo || "").trim().toLowerCase());
-document.getElementById("repListaAsignados").innerHTML = asignados.length ? asignados.map(a => `<div class="history-item"><strong>${a.idParte || a.id_parte || ""}</strong> • Cant: ${a.cantidad || 1}<div>${a.nota || a.detalle_ubicacion || ""}</div></div>`).join("") : `<div style="color:var(--muted);">Sin repuestos asignados.</div>`;
-    }
+  const eq = buscarEquipoExacto(codeEnc);
+  if (!eq) return;
+  state.equipoRepuestosActual = eq;
+  document.getElementById("repTitulo").textContent = `Repuestos • ${eq.codigo}`;
+  const asignados = (state.equipoPartes || []).filter(
+    a => String(a.codigo || a.codigo_equipo || "").trim().toLowerCase() === String(eq.codigo || "").trim().toLowerCase()
+  );
+  document.getElementById("repListaAsignados").innerHTML = asignados.length
+    ? asignados.map(a => `<div class="history-item"><strong>${a.idParte || a.id_parte || ""}</strong> • Cant: ${a.cantidad || 1}<div>${a.nota || a.detalle_ubicacion || ""}</div></div>`).join("")
+    : `<div style="color:var(--muted);">Sin repuestos asignados.</div>`;
+  mostrarFormRepuesto(false);
+  filtrarOpcionesRepuesto();
+  abrirModal("modalRepuestos");
+}
     function mostrarFormRepuesto(m) { document.getElementById("repListaAsignados").classList.toggle("hidden", m); document.getElementById("repFormAgregar").classList.toggle("hidden", !m); }
     function iniciarAgregarRepuesto() { state.repuestoEditandoVinculo = null; filtrarOpcionesRepuesto(); mostrarFormRepuesto(true); }
     function filtrarOpcionesRepuesto() {
