@@ -1212,13 +1212,73 @@
       document.getElementById("srvFotosPreview").innerHTML = _fotosSrvPreparadas.map(p => `<img src="${p.preview}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;" />`).join("");
     }
 
-    function abrirModalEquipo() { state.editandoEquipo = false; document.getElementById("eqCodigo").disabled = false; document.getElementById("eqFechaAdq").value = hoyFormateado(); abrirModal("modalEquipo"); }
-    function editarEquipoModal(codeEnc) { const eq = buscarEquipoExacto(codeEnc); if (!eq) return; state.editandoEquipo = true; document.getElementById("eqCodigo").value = eq.codigo; document.getElementById("eqCodigo").disabled = true; document.getElementById("eqSerial").value = eq.id || ""; document.getElementById("eqNombre").value = eq.equipo || ""; document.getElementById("eqCarac").value = eq.caracteristicas || ""; document.getElementById("eqUbicacion").value = eq.ubicacion || ""; document.getElementById("eqFechaAdq").value = eq.fechaAdquisicion || ""; abrirModal("modalEquipo"); }
+    function generarSiguienteCodigoEquipo() {
+      let maxNum = 0;
+      let prefijo = "EQ-";
+      (state.equipos || []).forEach(eq => {
+        const raw = String(eq.codigo || "").trim().toUpperCase();
+        const m = raw.match(/^([A-Z]+-?)(\d+)$/);
+        if (m) {
+          const n = parseInt(m[2], 10);
+          if (!isNaN(n) && n >= maxNum) {
+            maxNum = n;
+            if (m[1]) prefijo = m[1];
+          }
+        }
+      });
+      return `${prefijo}${String(maxNum + 1).padStart(3, "0")}`;
+    }
+
+    function abrirModalEquipo() {
+      state.editandoEquipo = false;
+      const tituloEl = document.getElementById("eqModalTitulo");
+      if (tituloEl) tituloEl.textContent = "Nuevo Equipo";
+      const codEl = document.getElementById("eqCodigo");
+      codEl.value = generarSiguienteCodigoEquipo();
+      codEl.disabled = false;
+      ["eqSerial", "eqNombre", "eqCarac", "eqUbicacion"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      document.getElementById("eqFechaAdq").value = hoyFormateado();
+      abrirModal("modalEquipo");
+    }
+
+    function editarEquipoModal(codeEnc) {
+      const eq = buscarEquipoExacto(codeEnc); if (!eq) return;
+      state.editandoEquipo = true;
+      const tituloEl = document.getElementById("eqModalTitulo");
+      if (tituloEl) tituloEl.textContent = "Editar Equipo";
+      document.getElementById("eqCodigo").value = eq.codigo;
+      document.getElementById("eqCodigo").disabled = true;
+      document.getElementById("eqSerial").value = eq.id || "";
+      document.getElementById("eqNombre").value = eq.equipo || "";
+      document.getElementById("eqCarac").value = eq.caracteristicas || "";
+      document.getElementById("eqUbicacion").value = eq.ubicacion || "";
+      document.getElementById("eqFechaAdq").value = eq.fechaAdquisicion || "";
+      abrirModal("modalEquipo");
+    }
+
     async function guardarEquipo() {
-      const eq = { codigo: document.getElementById("eqCodigo").value.trim(), id: document.getElementById("eqSerial").value.trim(), equipo: document.getElementById("eqNombre").value.trim(), caracteristicas: document.getElementById("eqCarac").value.trim(), ubicacion: document.getElementById("eqUbicacion").value.trim(), fechaAdquisicion: document.getElementById("eqFechaAdq").value.trim(), status: "OPERATIVO" };
+      const codigoIngresado = document.getElementById("eqCodigo").value.trim();
+      const codigoFinal = state.editandoEquipo
+        ? codigoIngresado
+        : (codigoIngresado || generarSiguienteCodigoEquipo());
+      const eq = {
+        codigo: codigoFinal,
+        id: document.getElementById("eqSerial").value.trim(),
+        equipo: document.getElementById("eqNombre").value.trim(),
+        caracteristicas: document.getElementById("eqCarac").value.trim(),
+        ubicacion: document.getElementById("eqUbicacion").value.trim(),
+        fechaAdquisicion: document.getElementById("eqFechaAdq").value.trim(),
+        status: "OPERATIVO"
+      };
+      if (!eq.equipo) return toast("Ingresa el nombre del equipo");
       const res = await apiWrite({ action: state.editandoEquipo ? "editarEquipo" : "guardarEquipo", equipo: eq });
-      if (!res || !res.ok) return toast("Error al guardar equipo");
-      cerrarModal("modalEquipo"); toast("Equipo guardado"); await cargarDatos(false);
+      if (!res || !res.ok) return toast((res && res.error) || "Error al guardar equipo");
+      cerrarModal("modalEquipo");
+      toast("Equipo guardado");
+      await cargarDatos(false);
     }
 
     function abrirModalRepuestos(codeEnc) {
