@@ -1420,10 +1420,50 @@
       document.getElementById("listaUsuarios").innerHTML = state.usuarios.map(u => `<div class="history-item"><strong>${u.nombre || u.usuario}</strong> (${u.rol || "USER"})</div>`).join("");
       abrirModal("modalUsuarios");
     }
+    function limpiarFormUsuario() {
+  document.getElementById("usrLogin").value = "";
+  document.getElementById("usrNombre").value = "";
+  document.getElementById("usrPin").value = "";
+  document.getElementById("usrRol").value = "USER";
+  document.getElementById("usrCorreo").value = "";
+  document.getElementById("usrActivo").value = "SI";
+}
+
+function abrirModalUsuarios() {
+  limpiarFormUsuario();
+  document.getElementById("listaUsuarios").innerHTML = state.usuarios
+    .map(u => `<div class="history-item"><strong>${u.nombre || u.usuario}</strong> (${u.rol || "USER"})</div>`)
+    .join("");
+  abrirModal("modalUsuarios");
+}
     async function guardarUsuario() {
-      const res = await apiWrite({ action: "guardarUsuario", usuarioObj: { usuario: document.getElementById("usrLogin").value.trim(), nombre: document.getElementById("usrNombre").value.trim(), pin: document.getElementById("usrPin").value.trim(), rol: document.getElementById("usrRol").value, correo: document.getElementById("usrCorreo").value.trim(), activo: document.getElementById("usrActivo").value } });
-      if (!res || !res.ok) return toast("Error"); toast("Usuario guardado"); await cargarDatos(false); abrirModalUsuarios();
-    }
+  const usuarioObj = {
+    usuario: document.getElementById("usrLogin").value.trim(),
+    nombre: document.getElementById("usrNombre").value.trim(),
+    pin: document.getElementById("usrPin").value.trim(),
+    rol: document.getElementById("usrRol").value,
+    correo: document.getElementById("usrCorreo").value.trim(),
+    activo: document.getElementById("usrActivo").value
+  };
+  if (!usuarioObj.usuario || !usuarioObj.pin) {
+    return toast("Ingresa usuario y PIN");
+  }
+
+  const btn = document.querySelector('#modalUsuarios button[onclick="guardarUsuario()"]');
+  if (btn) { btn.disabled = true; btn.textContent = "Guardando..."; }
+  try {
+    const res = await apiWrite({ action: "guardarUsuario", usuarioObj });
+    if (!res || !res.ok) return toast((res && res.error) || "Error al guardar usuario");
+    toast(res.message || "Usuario guardado");
+    limpiarFormUsuario();
+    await cargarDatos(false);
+    abrirModalUsuarios();
+  } catch (e) {
+    toast("Error: " + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Guardar Usuario"; }
+  }
+}
     async function enviarResumenHistorialCorreo() {
       const res = await apiWrite({ action: "enviarResumenHistorialCorreo", codigo: _historialActualEquipo.codigo, equipo: _historialActualEquipo.equipo, ubicacion: _historialActualEquipo.ubicacion || "", solicitadoPorUsuario: state.usuarioActual.usuario, registros: _historialActualItems });
       toast(res && res.ok ? "Resumen enviado" : "Error al enviar");
