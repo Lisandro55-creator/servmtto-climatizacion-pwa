@@ -1415,11 +1415,6 @@
       const res = await apiWrite({ action: "eliminarParteCatalogo", idParte: document.getElementById("catEditIdParte").value.trim() });
       if (!res || !res.ok) return toast("Error"); toast("Eliminado"); await cargarDatos(false); mostrarVistaCatalogo("nuevo");
     }
-
-    function abrirModalUsuarios() {
-      document.getElementById("listaUsuarios").innerHTML = state.usuarios.map(u => `<div class="history-item"><strong>${u.nombre || u.usuario}</strong> (${u.rol || "USER"})</div>`).join("");
-      abrirModal("modalUsuarios");
-    }
     function limpiarFormUsuario() {
   document.getElementById("usrLogin").value = "";
   document.getElementById("usrNombre").value = "";
@@ -1430,12 +1425,46 @@
 }
 
 function abrirModalUsuarios() {
-  limpiarFormUsuario();
-  document.getElementById("listaUsuarios").innerHTML = state.usuarios
-    .map(u => `<div class="history-item"><strong>${u.nombre || u.usuario}</strong> (${u.rol || "USER"})</div>`)
-    .join("");
-  abrirModal("modalUsuarios");
-}
+      limpiarFormUsuario();
+      const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").toUpperCase() === "ADMIN";
+      document.getElementById("listaUsuarios").innerHTML = (state.usuarios || []).map(u => {
+        const usrEnc = encodeURIComponent(u.usuario || "");
+        const botones = esAdmin
+          ? `<div style="display:flex; gap:8px; margin-top:6px;">
+               <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="editarUsuario('${usrEnc}')">Editar</button>
+               <button type="button" class="btn-danger" style="padding:4px 10px; font-size:12px;" onclick="eliminarUsuario('${usrEnc}')">Eliminar</button>
+             </div>`
+          : "";
+        return `<div class="history-item">
+          <div><strong>${u.nombre || u.usuario}</strong> (${u.rol || "USER"})</div>
+          <div style="font-size:12px; color:var(--muted);">${u.usuario || ""}${u.correo ? " • " + u.correo : ""}</div>
+          ${botones}
+        </div>`;
+      }).join("");
+      abrirModal("modalUsuarios");
+    }
+
+    function editarUsuario(usrEnc) {
+      const login = decodeURIComponent(usrEnc);
+      const u = (state.usuarios || []).find(x => String(x.usuario || "") === login);
+      if (!u) return;
+      document.getElementById("usrLogin").value = u.usuario || "";
+      document.getElementById("usrNombre").value = u.nombre || "";
+      document.getElementById("usrPin").value = u.pin || "";
+      document.getElementById("usrRol").value = u.rol || "USER";
+      document.getElementById("usrCorreo").value = u.correo || "";
+      document.getElementById("usrActivo").value = u.activo || "SI";
+    }
+
+    async function eliminarUsuario(usrEnc) {
+      const login = decodeURIComponent(usrEnc);
+      if (!confirm(`¿Eliminar el usuario "${login}"?`)) return;
+      const res = await apiWrite({ action: "eliminarUsuario", usuario: login });
+      if (!res || !res.ok) return toast((res && res.error) || "Error al eliminar usuario");
+      toast(res.message || "Usuario eliminado");
+      await cargarDatos(false);
+      abrirModalUsuarios();
+    }
     async function guardarUsuario() {
   const usuarioObj = {
     usuario: document.getElementById("usrLogin").value.trim(),
