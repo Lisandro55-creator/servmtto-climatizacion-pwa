@@ -1093,11 +1093,34 @@
       const fechaProximaActividad = esFalla ? "" : formatearFechaCorta(document.getElementById("editHistProximo").value.trim());
       const prioridad = esFalla ? document.getElementById("editHistPrioridad").value : "";
       const observaciones = esFalla ? "" : [descripcion ? `Trabajo: ${descripcion}` : "", repuestos ? `Repuestos: ${repuestos}` : "", obsAdicional].filter(Boolean).join(" | ");
+
+      const esDesinc = motivo === "Desincorporación";
+      const equipoSincronizado = {
+        ...eq,
+        fechaUltimoMtto: fechaServicio,
+        motivoUltimoServicio: motivo,
+        fechaProximaActividad: esFalla ? (eq.fechaProximaActividad || "") : fechaProximaActividad,
+        proximaActividad: esFalla ? (eq.proximaActividad || "") : (fechaProximaActividad ? (r.proximaActividad || "Mantenimiento preventivo") : ""),
+        status: esFalla ? "PRESENTA_FALLA" : (esDesinc ? "DESINCORPORADO" : "OPERATIVO"),
+        prioridad: esFalla ? prioridad : ""
+      };
+
       const btn = document.getElementById("btnGuardarEdicionHist"); btn.disabled = true; btn.textContent = "Guardando...";
       try {
         const res = await apiWrite({
-          action: "editarServicio", fotosEliminadas: _fotosEditEliminadas,
-          servicio: { ...r, fechaServicio, descripcion, observaciones, fechaProximaActividad, proximaActividad: fechaProximaActividad ? (r.proximaActividad || "Mantenimiento preventivo") : "", prioridad, fotos_urls: _fotosEditConservadas.join(" | ") }
+          action: "editarServicio",
+          equipo: equipoSincronizado,
+          fotosEliminadas: _fotosEditEliminadas,
+          servicio: {
+            ...r,
+            fechaServicio,
+            descripcion,
+            observaciones,
+            fechaProximaActividad,
+            proximaActividad: fechaProximaActividad ? (r.proximaActividad || "Mantenimiento preventivo") : "",
+            prioridad,
+            fotos_urls: _fotosEditConservadas.join(" | ")
+          }
         });
         if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo actualizar");
         for (let i = 0; i < _fotosEditNuevas.length; i += 2) {
