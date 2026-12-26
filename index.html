@@ -1,3 +1,5 @@
+<!-- ServMtto-Climatizacion-pwa -->
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -288,6 +290,27 @@
       .card { padding: 14px 15px; }
       .eq-title-line { font-size: 15.5px; }
     }
+
+    .cal-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .cal-title { font-size: 16px; font-weight: 800; color: var(--text); text-transform: capitalize; }
+    .cal-weekdays, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .cal-weekday { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 4px 0; }
+    .cal-day {
+      position: relative; min-height: 48px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      cursor: pointer; padding: 4px;
+    }
+    .cal-day.muted { opacity: 0.35; cursor: default; }
+    .cal-day.has-mtto { border-color: rgba(16, 185, 129, 0.7); background: rgba(16, 185, 129, 0.12); }
+    .cal-day.selected { background: var(--accent); color: #052E16; border-color: var(--accent); }
+    .cal-dot { font-size: 10px; line-height: 1; font-weight: 800; color: #34D399; }
+    .cal-day.selected .cal-dot { color: #052E16; }
+    .active-date-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: 12px; padding: 9px 13px; margin-bottom: 12px; font-size: 13px; font-weight: 700;
+    }
   </style>
 </head>
 <body>
@@ -362,13 +385,48 @@
         <button class="chip" data-filter="OPERATIVO" onclick="setFiltro('OPERATIVO', this)">Operativos (<span id="cntOp">0</span>)</button>
         <button class="chip" data-filter="PRESENTA_FALLA" onclick="setFiltro('PRESENTA_FALLA', this)">Con Falla (<span id="cntFalla">0</span>)</button>
         <button class="chip" data-filter="DESINCORPORADO" onclick="setFiltro('DESINCORPORADO', this)">Desincorporados (<span id="cntDes">0</span>)</button>
+        <button class="chip" data-filter="PROX_MTTO" onclick="setFiltroCalendario(this)">Próx Mtto (<span id="cntProx">0</span>)</button>
+      </div>
+      <div id="activeDateBar" class="active-date-bar hidden">
+        <span id="activeDateLabel">Fecha seleccionada: —</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-secondary btn-xs" onclick="abrirModalAlmanaque()">Cambiar día</button>
+          <button type="button" class="btn btn-primary btn-xs" onclick="limpiarFiltroFecha()">Ver todos</button>
+        </div>
       </div>
       <div id="equiposGrid" class="grid"></div>
     </main>
 
     <button class="fab" title="Registrar reporte" onclick="abrirSelectorMotivo(null)">+</button>
   </div>
-
+<!-- MODAL ALMANAQUE PRÓX MTTO -->
+  <div id="modalAlmanaque" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Próx Mtto • Almanaque</h2>
+          <div style="font-size:12.5px;color:var(--muted);">Desliza o usa las flechas para cambiar de mes</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="cerrarModal('modalAlmanaque')">✕</button>
+      </div>
+      <div class="cal-header">
+        <button type="button" class="btn btn-secondary btn-xs" onclick="cambiarMesAlmanaque(-1)">‹ Mes</button>
+        <div id="calMesTitulo" class="cal-title">Diciembre 2026</div>
+        <button type="button" class="btn btn-secondary btn-xs" onclick="cambiarMesAlmanaque(1)">Mes ›</button>
+      </div>
+      <div class="cal-weekdays">
+        <div class="cal-weekday">Lu</div><div class="cal-weekday">Ma</div><div class="cal-weekday">Mi</div>
+        <div class="cal-weekday">Ju</div><div class="cal-weekday">Vi</div><div class="cal-weekday">Sa</div><div class="cal-weekday">Do</div>
+      </div>
+      <div id="calGrid" class="cal-grid"></div>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary" style="flex:1;" onclick="irFechaRapida(0)">Hoy</button>
+        <button type="button" class="btn btn-secondary" style="flex:1;" onclick="irFechaRapida(1)">Mañana</button>
+        <button type="button" class="btn btn-danger" onclick="limpiarFiltroFecha(); cerrarModal('modalAlmanaque');">Limpiar</button>
+      </div>
+    </div>
+  </div>
+  
   <!-- MODAL SELECTOR DE MOTIVO -->
   <div id="modalMotivo" class="modal-backdrop">
     <div class="modal">
@@ -874,6 +932,7 @@
       document.getElementById("cntOp").textContent = state.equipos.filter(e => (e.status || "OPERATIVO") === "OPERATIVO").length;
       document.getElementById("cntFalla").textContent = state.equipos.filter(e => e.status === "PRESENTA_FALLA").length;
       document.getElementById("cntDes").textContent = state.equipos.filter(e => e.status === "DESINCORPORADO").length;
+      document.getElementById("cntProx").textContent = state.equipos.filter(e => Boolean(formatearFechaCorta(e.fechaProximaActividad))).length;
     }
 
     function toggleMenuTarjeta(e, id) { e.stopPropagation(); const t = document.getElementById(id); const open = t && t.classList.contains("open"); cerrarMenusTarjeta(); if (t && !open) t.classList.add("open"); }
@@ -885,9 +944,14 @@
       const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").toUpperCase() === "ADMIN";
       const filtrados = state.equipos.filter(eq => {
         const st = eq.status || "OPERATIVO";
-        if (state.filtroStatus !== "TODOS" && st !== state.filtroStatus) return false;
+        const fechaProx = formatearFechaCorta(eq.fechaProximaActividad);
+        if (state.filtroFechaProx) {
+          if (fechaProx !== state.filtroFechaProx) return false;
+        } else if (state.filtroStatus !== "TODOS" && st !== state.filtroStatus) {
+          return false;
+        }
         if (!q) return true;
-        return [eq.codigo, eq.equipo, eq.id, eq.ubicacion, eq.caracteristicas].some(v => String(v || "").toLowerCase().includes(q));
+        return [eq.codigo, eq.equipo, eq.id, eq.ubicacion, eq.caracteristicas, fechaProx].some(v => String(v || "").toLowerCase().includes(q));
       });
       const grid = document.getElementById("equiposGrid");
       if (!filtrados.length) { grid.innerHTML = `<div style="color:var(--muted);padding:24px;text-align:center;grid-column:1/-1;">No hay equipos.</div>`; return; }
@@ -1529,6 +1593,97 @@ function abrirModalUsuarios() {
       const saved = localStorage.getItem("servmtto_session");
       if (saved) { try { state.usuarioActual = JSON.parse(saved); mostrarApp(); } catch (_) {} }
     });
+
+    function setFiltroCalendario(btn) {
+      document.querySelectorAll("#statusChips .chip").forEach(c => c.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      abrirModalAlmanaque();
+    }
+
+    function abrirModalAlmanaque() {
+      const base = state.filtroFechaProx ? parsearFechaDMY(state.filtroFechaProx) : new Date();
+      _calCursor = new Date(base.getFullYear(), base.getMonth(), 1);
+      renderAlmanaque();
+      const grid = document.getElementById("calGrid");
+      grid.ontouchstart = e => { _calTouchStartX = e.changedTouches[0].clientX; };
+      grid.ontouchend = e => {
+        const dx = e.changedTouches[0].clientX - _calTouchStartX;
+        if (Math.abs(dx) > 45) cambiarMesAlmanaque(dx < 0 ? 1 : -1);
+      };
+      abrirModal("modalAlmanaque");
+    }
+
+    function parsearFechaDMY(dmy) {
+      const [d, m, y] = String(dmy || "").split("-").map(Number);
+      const dt = new Date(y, (m || 1) - 1, d || 1);
+      return isNaN(dt.getTime()) ? new Date() : dt;
+    }
+
+    function cambiarMesAlmanaque(delta) {
+      _calCursor = new Date(_calCursor.getFullYear(), _calCursor.getMonth() + delta, 1);
+      renderAlmanaque();
+    }
+
+    function contarEquiposPorFechaProx() {
+      const mapa = {};
+      (state.equipos || []).forEach(eq => {
+        const f = formatearFechaCorta(eq.fechaProximaActividad);
+        if (f) mapa[f] = (mapa[f] || 0) + 1;
+      });
+      return mapa;
+    }
+
+    function renderAlmanaque() {
+      const year = _calCursor.getFullYear();
+      const month = _calCursor.getMonth();
+      const counts = contarEquiposPorFechaProx();
+      const titulo = new Intl.DateTimeFormat("es-VE", { month: "long", year: "numeric" }).format(_calCursor);
+      document.getElementById("calMesTitulo").textContent = titulo;
+
+      const primerDia = new Date(year, month, 1);
+      const offsetLun = (primerDia.getDay() + 6) % 7;
+      const diasEnMes = new Date(year, month + 1, 0).getDate();
+      const celdas = [];
+
+      for (let i = 0; i < offsetLun; i++) celdas.push(`<div class="cal-day muted"></div>`);
+      for (let d = 1; d <= diasEnMes; d++) {
+        const key = `${String(d).padStart(2, "0")}-${String(month + 1).padStart(2, "0")}-${year}`;
+        const total = counts[key] || 0;
+        const selected = state.filtroFechaProx === key ? "selected" : "";
+        const hasMtto = total > 0 ? "has-mtto" : "";
+        celdas.push(`
+          <button type="button" class="cal-day ${hasMtto} ${selected}" onclick="seleccionarFechaAlmanaque('${key}')">
+            <span>${d}</span>
+            ${total ? `<span class="cal-dot">${total} eq</span>` : ""}
+          </button>
+        `);
+      }
+      document.getElementById("calGrid").innerHTML = celdas.join("");
+    }
+
+    function seleccionarFechaAlmanaque(key) {
+      state.filtroFechaProx = key;
+      state.filtroStatus = "TODOS";
+      document.getElementById("activeDateLabel").textContent = `Próx Mtto: ${key}`;
+      document.getElementById("activeDateBar").classList.remove("hidden");
+      cerrarModal("modalAlmanaque");
+      renderEquipos();
+    }
+
+    function irFechaRapida(offsetDias) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDias);
+      const key = `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+      seleccionarFechaAlmanaque(key);
+    }
+
+    function limpiarFiltroFecha() {
+      state.filtroFechaProx = "";
+      document.getElementById("activeDateBar").classList.add("hidden");
+      const btnTodos = document.querySelector('#statusChips .chip[data-filter="TODOS"]');
+      if (btnTodos) setFiltro("TODOS", btnTodos);
+      else renderEquipos();
+    }
   </script>
 </body>
 </html> 
