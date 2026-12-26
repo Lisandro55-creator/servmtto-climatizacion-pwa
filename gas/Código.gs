@@ -256,6 +256,18 @@ function manejarEditarServicio(ss, data) {
           hoja.getRange(r + 1, c + 1).setValue(srv[h]);
         }
       }
+
+      const eqSync = data.equipo || (srv.codigo ? {
+        codigo: srv.codigo,
+        fechaUltimoMtto: srv.fechaServicio || "",
+        motivoUltimoServicio: srv.motivoOSrvicio || "",
+        fechaProximaActividad: srv.fechaProximaActividad || "",
+        proximaActividad: srv.proximaActividad || ""
+      } : null);
+      if (eqSync && eqSync.codigo) {
+        actualizarEquipoEnHoja_(ss, eqSync);
+      }
+
       return { ok: true, message: "Registro actualizado" };
     }
   }
@@ -470,4 +482,113 @@ function obtenerOCrearHoja_(ss, nombre, headers) {
     hoja.appendRow(headers);
   }
   return hoja;
+}
+
+/**
+ * Revisa los equipos cuyo próximo mantenimiento sea MAÑANA
+ * y envía un correo de alerta a los usuarios activos con correo registrado.
+ */
+function enviarAlertasMantenimientoManana() {
+  const ss = obtenerSpreadsheet_();
+  const sheetEquipos = ss.getSheetByName("Equipos"); // Ajusta el nombre si tu hoja se llama distinto
+  const sheetUsuarios = ss.getSheetByName("Usuarios");
+  if (!sheetEquipos || !sheetUsuarios) return;
+
+  const tz = ss.getSpreadsheetTimeZone() || "America/Caracas";
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const manana = new Date(hoy.getTime() + 24 * 60 * 60 * 1000);
+  const mananaStr = Utilities.formatDate(manana, tz, "yyyy-MM-dd");
+
+  // 1. Buscar correos de usuarios activos (ajusta nombres de columna si varían)
+  const usrData = sheetUsuarios.getDataRange().getValues();
+  const usrHeaders = usrData[0].map(h => String(h || "").trim().toLowerCase());
+  const idxCorreo = usrHeaders.indexOf("correo");
+  const idxActivo = usrHeaders.indexOf("activo");
+
+  const destinatarios = [];
+  for (let i = 1; i < usrData.length; i++) {
+    const activo = idxActivo >= 0 ? String(usrData[i][idxActivo] || "").trim().toUpperCase() : "SI";
+    const correo = idxCorreo >= 0 ? String(usrData[i][idxCorreo] || "").trim() : "";
+    if (activo === "SI" && correo && correo.includes("@")) {
+      destinatarios.push(correo);
+    }
+  }
+  if (!destinatarios.length) return;
+
+  // 2. Buscar equipos con próximo mantenimiento = mañana
+  const eqData = sheetEquipos.getDataRange().getValues();
+  const eqHeaders = eqData[0].map(h => String(h || "").trim().toLowerCase());
+  const idxCodigo = eqHeaders.findIndex(h => h.includes("codigo"));
+  const idxEquipo = eqHeaders.findIndex(h => h.includes("equipo") || h.includes("nombre"));
+  const idxUbicacion = eqHeaders.findIndex(h => h.includes("ubicacion"));
+  let idxProx = eqHeaders.findIndex(h => h === "fechaproximaactividad" || h === "fecha_proxima_actividad");
+  if (idxProx === -1) {
+    idxProx = eqHeaders.findIndex(h => h.includes("fecha") && h.includes("prox"));
+  }
+  if (idxProx === -1) {
+    idxProx = eqHeaders.findIndex(h => h.includes("prox") || h.includes("proximo"));
+  }
+
+  const pendientes = [];
+  for (let i = 1; i < eqData.length; i++) {
+    const rawFecha = eqData[i][idxProx];
+    if (!rawFecha) continue;
+
+    let fechaStr = "";
+    if (rawFecha instanceof Date) {
+      fechaStr = Utilities.formatDate(rawFecha, tz, "yyyy-MM-dd");
+    } else {
+      const s = String(rawFecha).trim();
+      // Soporta DD-MM-YYYY o YYYY-MM-DD
+      if (/^\d{2}[-/]\d{2}[-/]\d{4}$/.test(s)) {
+        const [d, m, y] = s.split(/[-/]/);
+        fechaStr = `${y}-${m}-${d}`;
+      } else {
+        fechaStr = s.slice(0, 10);
+      }
+    }
+
+    if (fechaStr === mananaStr) {
+      pendientes.push({
+        codigo: idxCodigo >= 0 ? eqData[i][idxCodigo] : "",
+        equipo: idxEquipo >= 0 ? eqData[i][idxEquipo] : "",
+        ubicacion: idxUbicacion >= 0 ? eqData[i][idxUbicacion] : ""
+      });
+    }
+  }
+Logger.log("mananaStr=" + mananaStr + " | destinatarios=" + JSON.stringify(destinatarios));
+Logger.log("idxProx=" + idxProx + " (" + eqHeaders[idxProx] + ") | pendientes=" + pendientes.length);
+
+  if (!pendientes.length) return;
+
+  // 3. Armar y enviar un solo correo resumen
+  const listaHtml = pendientes.map(p =>
+    `<li><strong>${p.codigo} • ${p.equipo}</strong> — ${p.ubicacion || "Sin ubicación"}</li>`
+  ).join("");
+
+  const asunto = `Recordatorio ServMtto: ${pendientes.length} mantenimiento(s) programado(s) para mañana (${Utilities.formatDate(manana, tz, "dd-MM-yyyy")})`;
+  const appUrl = "https://lisandro55-creator.github.io/servmtto-climatizacion-pwa/";
+  const cuerpoHtml = `
+    <div style="font-family:sans-serif; color:#1e293b; max-width:540px;">
+      <h2 style="color:#0f766e; margin-bottom:6px;">Recordatorio de Mantenimiento • ServMtto</h2>
+      <p style="margin-top:0;">Los siguientes equipos tienen mantenimiento programado para <strong>mañana (${Utilities.formatDate(manana, tz, "dd-MM-yyyy")})</strong>:</p>
+      <ul style="padding-left:20px; line-height:1.6;">${listaHtml}</ul>
+      <div style="margin:22px 0;">
+        <a href="${appUrl}" target="_blank" rel="noopener noreferrer"
+           style="display:inline-block; background:#10B981; color:#052E16; font-weight:700; text-decoration:none; padding:11px 18px; border-radius:10px;">
+          Abrir ServMtto
+        </a>
+      </div>
+      <p style="font-size:12px; color:#64748b; border-top:1px solid #e2e8f0; padding-top:10px;">
+        Enviado por ServMtto.
+      </p>
+    </div>
+  `;
+
+  MailApp.sendEmail({
+    to: destinatarios.join(","),
+    subject: asunto,
+    htmlBody: cuerpoHtml
+  });
 }
