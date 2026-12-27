@@ -423,8 +423,8 @@
             </button>
           </div>
         </div>
-        <button type="button" class="chip active" data-filter="TODOS" onclick="seleccionarVistaFiltro('TODOS', this)">
-          Todos (<span id="cntTodosChip">0</span>)
+        <button type="button" class="chip active" id="chipVistaActiva" onclick="accionChipVistaActiva()">
+          Todos (0)
         </button>
       </div>
       <div id="activeDateBar" class="active-date-bar hidden">
@@ -816,6 +816,7 @@
     let state = {
       scriptUrl: DEFAULT_SCRIPT_URL, equipos: [], servicios: [], usuarios: [],
       partesCatalogo: [], equipoPartes: [], usuarioActual: null, filtroStatus: "TODOS",
+      filtroFechaProx: "",
       motivoActual: "Reportar Falla", equipoPreseleccionadoMotivo: null, equipoSeleccionadoSrv: null,
       equipoRepuestosActual: null, repuestoEditandoVinculo: null, prioridadActual: "Media", editandoEquipo: false
     };
@@ -823,6 +824,7 @@
     let _historialActualItems = [], _historialActualEquipo = null, _registroHistorialSeleccionado = null;
     let _fotosSrvPreparadas = [], _fotosHistorialActual = [];
     let _fotosEditConservadas = [], _fotosEditEliminadas = [], _fotosEditNuevas = [];
+    let _calCursor = new Date(), _calTouchStartX = 0;
 
     function formatearFechaCorta(valor) {
       if (valor === null || valor === undefined) return "";
