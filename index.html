@@ -433,6 +433,7 @@
             <button type="button" class="vista-item" data-filter="PROX_MTTO" onclick="cerrarVistaMenu(); setFiltroCalendario(document.getElementById('btnVistaMenu'));">
               <span>Próx Mtto (Almanaque)</span><span class="vista-badge" id="cntProx">0</span>
             </button>
+            <div id="vistaOrdenesList"></div>
           </div>
         </div>
         <span id="chipVistaActiva" class="vista-status-text">Todos (0)</span>
@@ -538,6 +539,10 @@
           </div>
         </div>
         <div id="bloqueMtto" class="hidden">
+          <div id="bloqueOrdenMtto" class="field">
+            <label>Orden de Mtto</label>
+            <input id="srvOrdenMtto" class="input" placeholder="Ej. Dic26 o OT-104" />
+          </div>
           <div class="field">
             <label>Descripción del trabajo</label>
             <textarea id="srvTrabajo" class="textarea" placeholder="Detalle del mantenimiento realizado..."></textarea>
@@ -602,6 +607,7 @@
       </div>
 
       <div id="detHistVistaLectura">
+        <div id="detHistGrupoOrden" class="field hidden"><label>Orden de Mtto</label><div id="detHistOrden" class="detail-box">—</div></div>
         <div class="field"><label>Descripción</label><div id="detHistDesc" class="detail-box">—</div></div>
         <div id="detHistGrupoRepuestos" class="field"><label>Repuestos</label><div id="detHistRepuestos" class="detail-box">—</div></div>
         <div id="detHistGrupoObservaciones" class="field">
@@ -627,6 +633,7 @@
 
       <div id="detHistVistaEdicion" class="hidden">
         <div class="field"><label>Fecha (dd-MM-yyyy)</label><input id="editHistFecha" class="input" /></div>
+        <div id="editHistGrupoOrden" class="field hidden"><label>Orden de Mtto</label><input id="editHistOrden" class="input" placeholder="Ej. Dic26 o OT-104" /></div>
         <div class="field"><label>Descripción</label><textarea id="editHistDesc" class="textarea"></textarea></div>
         <div id="editHistGrupoRepuestos" class="field"><label>Repuestos</label><textarea id="editHistRepuestos" class="textarea" rows="2" style="min-height:58px;"></textarea></div>
         <div id="editHistGrupoObservaciones" class="field">
@@ -827,6 +834,7 @@
       scriptUrl: DEFAULT_SCRIPT_URL, equipos: [], servicios: [], usuarios: [],
       partesCatalogo: [], equipoPartes: [], usuarioActual: null, filtroStatus: "TODOS",
       filtroFechaProx: "",
+      filtroOrdenMtto: "",
       motivoActual: "Reportar Falla", equipoPreseleccionadoMotivo: null, equipoSeleccionadoSrv: null,
       equipoRepuestosActual: null, repuestoEditandoVinculo: null, prioridadActual: "Media", editandoEquipo: false
     };
@@ -920,6 +928,77 @@
       return { name: file.name.replace(/\.\w+$/, ".jpg"), base64: dataUrl.split(",")[1], preview: dataUrl };
     }
 
+    function extraerOrdenMtto(observaciones) {
+      const partes = String(observaciones || "").split("|").map(p => p.trim()).filter(Boolean);
+      const found = partes.find(p => /^orden(?:\s+de\s+mtto)?\s*:/i.test(p));
+      return found ? found.replace(/^orden(?:\s+de\s+mtto)?\s*:\s*/i, "").trim() : "";
+    }
+
+    function obtenerOrdenesUnicas() {
+      const mapa = {};
+      (state.servicios || []).forEach(s => {
+        const motivo = String(s.motivoOSrvicio || "").toLowerCase();
+        if (!motivo.includes("preventivo") && !motivo.includes("correctivo")) return;
+        const orden = extraerOrdenMtto(s.observaciones);
+        if (!orden) return;
+        const eqCode = String(s.codigo || "").trim().toLowerCase();
+        if (!eqCode) return;
+        if (!mapa[orden]) mapa[orden] = new Set();
+        mapa[orden].add(eqCode);
+      });
+      return Object.keys(mapa)
+        .sort((a, b) => a.localeCompare(b, "es", { numeric: true, sensitivity: "base" }))
+        .map(orden => ({ orden, count: mapa[orden].size }));
+    }
+
+    function equipoTieneOrdenMtto(codigo, ordenObjetivo) {
+      if (!ordenObjetivo) return true;
+      const codeLow = String(codigo || "").trim().toLowerCase();
+      const ordLow = String(ordenObjetivo || "").trim().toLowerCase();
+      return (state.servicios || []).some(s => {
+        const motivo = String(s.motivoOSrvicio || "").toLowerCase();
+        if (!motivo.includes("preventivo") && !motivo.includes("correctivo")) return false;
+        if (String(s.codigo || "").trim().toLowerCase() !== codeLow) return false;
+        return extraerOrdenMtto(s.observaciones).toLowerCase() === ordLow;
+      });
+    }
+
+    function renderVistaOrdenes() {
+      const cont = document.getElementById("vistaOrdenesList");
+      if (!cont) return;
+      const ordenes = obtenerOrdenesUnicas();
+      if (!ordenes.length) {
+        cont.innerHTML = "";
+        return;
+      }
+      cont.innerHTML = `
+        <div class="vista-sep"></div>
+        <div style="font-size:11px;font-weight:800;color:var(--muted);padding:4px 12px 2px;letter-spacing:0.4px;">ÓRDENES DE MTTO</div>
+        ${ordenes.map(o => {
+          const active = state.filtroOrdenMtto === o.orden ? "active" : "";
+          const ordEsc = encodeURIComponent(o.orden);
+          return `<button type="button" class="vista-item ${active}" onclick="seleccionarFiltroOrden('${ordEsc}')">
+            <span>OT: ${o.orden}</span><span class="vista-badge">${o.count}</span>
+          </button>`;
+        }).join("")}
+      `;
+    }
+
+    function seleccionarFiltroOrden(ordEnc) {
+      const orden = decodeURIComponent(ordEnc);
+      state.filtroFechaProx = "";
+      state.filtroStatus = "TODOS";
+      state.filtroOrdenMtto = orden;
+      document.getElementById("activeDateBar")?.classList.add("hidden");
+      document.querySelectorAll("#vistaMenu .vista-item").forEach(item => {
+        item.classList.remove("active");
+      });
+      renderVistaOrdenes();
+      actualizarChipVistaActiva();
+      cerrarVistaMenu();
+      renderEquipos();
+    }
+
     async function cargarDatos(notificar = false) {
       const statusEl = document.getElementById("syncLoginStatus");
       if (statusEl) statusEl.textContent = "Sincronizando...";
@@ -985,6 +1064,7 @@
       document.getElementById("cntFalla").textContent = state.equipos.filter(e => e.status === "PRESENTA_FALLA").length;
       document.getElementById("cntDes").textContent = state.equipos.filter(e => e.status === "DESINCORPORADO").length;
       document.getElementById("cntProx").textContent = state.equipos.filter(e => Boolean(formatearFechaCorta(e.fechaProximaActividad))).length;
+    renderVistaOrdenes();
     actualizarChipVistaActiva();
     }
 
@@ -998,13 +1078,20 @@
       const filtrados = state.equipos.filter(eq => {
         const st = eq.status || "OPERATIVO";
         const fechaProx = formatearFechaCorta(eq.fechaProximaActividad);
-        if (state.filtroFechaProx) {
+        if (state.filtroOrdenMtto) {
+          if (!equipoTieneOrdenMtto(eq.codigo, state.filtroOrdenMtto)) return false;
+        } else if (state.filtroFechaProx) {
           if (fechaProx !== state.filtroFechaProx) return false;
         } else if (state.filtroStatus !== "TODOS" && st !== state.filtroStatus) {
           return false;
         }
         if (!q) return true;
-        return [eq.codigo, eq.equipo, eq.id, eq.ubicacion, eq.caracteristicas, fechaProx].some(v => String(v || "").toLowerCase().includes(q));
+        const ordenesEq = (state.servicios || [])
+          .filter(s => String(s.codigo || "").trim().toLowerCase() === String(eq.codigo || "").trim().toLowerCase())
+          .map(s => extraerOrdenMtto(s.observaciones))
+          .filter(Boolean)
+          .join(" ");
+        return [eq.codigo, eq.equipo, eq.id, eq.ubicacion, eq.caracteristicas, fechaProx, ordenesEq].some(v => String(v || "").toLowerCase().includes(q));
       });
       const grid = document.getElementById("equiposGrid");
       if (!filtrados.length) { grid.innerHTML = `<div style="color:var(--muted);padding:24px;text-align:center;grid-column:1/-1;">No hay equipos.</div>`; return; }
@@ -1080,7 +1167,7 @@
       const lista = document.getElementById("histLista");
       lista.innerHTML = regs.length ? regs.map((r, i) => `
         <div class="history-item" onclick="abrirDetalleHistorial(${i})">
-          <div class="history-top"><strong>${r.motivoOSrvicio || "Servicio"}</strong><span style="color:var(--accent);font-size:12px;font-weight:700;">${r.fechaServicio || ""}</span></div>
+          <div class="history-top"><strong>${r.motivoOSrvicio || "Servicio"}${extraerOrdenMtto(r.observaciones) ? ` • OT: ${extraerOrdenMtto(r.observaciones)}` : ""}</strong><span style="color:var(--accent);font-size:12px;font-weight:700;">${r.fechaServicio || ""}</span></div>
           <div style="font-size:13px;">Descripción: ${r.descripcion || r.observaciones || "Sin descripción"}</div>
           <div style="font-size:12.5px;color:var(--muted);">Reportado por: ${resolverNombreUsuario(r.usuario)}</div>
         </div>`).join("") : `<div style="color:var(--muted);padding:16px;text-align:center;">Sin registros.</div>`;
@@ -1119,9 +1206,10 @@
       _registroHistorialSeleccionado = r;
       const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").toUpperCase() === "ADMIN";
       const motivo = r.motivoOSrvicio || "Servicio", esFalla = motivo.toLowerCase().includes("falla");
-      let repuestosTxt = "Sin repuestos"; const obsExtra = [];
+      let repuestosTxt = "Sin repuestos", ordenTxt = ""; const obsExtra = [];
       String(r.observaciones || "").split("|").map(p => p.trim()).filter(Boolean).forEach(p => {
-        if (/^repuestos:/i.test(p)) repuestosTxt = p.replace(/^repuestos:\s*/i, "").trim() || "Sin repuestos";
+        if (/^orden(?:\s+de\s+mtto)?\s*:/i.test(p)) ordenTxt = p.replace(/^orden(?:\s+de\s+mtto)?\s*:\s*/i, "").trim();
+        else if (/^repuestos:/i.test(p)) repuestosTxt = p.replace(/^repuestos:\s*/i, "").trim() || "Sin repuestos";
         else if (!/^trabajo:/i.test(p)) obsExtra.push(p);
       });
       document.getElementById("detHistVistaLectura").classList.remove("hidden");
@@ -1131,6 +1219,8 @@
       document.getElementById("detHistSubtitulo").textContent = `${motivo} • ${r.fechaServicio || ""}`;
       document.getElementById("detHistDesc").textContent = r.descripcion || r.observaciones || "Sin descripción";
       document.getElementById("detHistUsuario").textContent = resolverNombreUsuario(r.usuario);
+      document.getElementById("detHistGrupoOrden").classList.toggle("hidden", !ordenTxt);
+      document.getElementById("detHistOrden").textContent = ordenTxt || "—";
       document.getElementById("detHistGrupoRepuestos").classList.toggle("hidden", esFalla);
       document.getElementById("detHistGrupoObservaciones").classList.toggle("hidden", esFalla);
       document.getElementById("detHistGrupoProximo").classList.toggle("hidden", esFalla || !r.fechaProximaActividad);
@@ -1171,12 +1261,16 @@
     function activarEdicionHistorial() {
       const r = _registroHistorialSeleccionado; if (!r) return;
       const motivo = r.motivoOSrvicio || "Servicio", esFalla = motivo.toLowerCase().includes("falla"), esDesinc = motivo === "Desincorporación";
-      let repuestosTxt = ""; const obsExtra = [];
+      const esMttoPrevCorr = motivo.toLowerCase().includes("preventivo") || motivo.toLowerCase().includes("correctivo");
+      let repuestosTxt = "", ordenTxt = ""; const obsExtra = [];
       String(r.observaciones || "").split("|").map(p => p.trim()).filter(Boolean).forEach(p => {
-        if (/^repuestos:/i.test(p)) repuestosTxt = p.replace(/^repuestos:\s*/i, "").trim();
+        if (/^orden(?:\s+de\s+mtto)?\s*:/i.test(p)) ordenTxt = p.replace(/^orden(?:\s+de\s+mtto)?\s*:\s*/i, "").trim();
+        else if (/^repuestos:/i.test(p)) repuestosTxt = p.replace(/^repuestos:\s*/i, "").trim();
         else if (!/^trabajo:/i.test(p)) obsExtra.push(p);
       });
       document.getElementById("editHistFecha").value = formatearFechaCorta(r.fechaServicio);
+      document.getElementById("editHistOrden").value = ordenTxt;
+      document.getElementById("editHistGrupoOrden").classList.toggle("hidden", !esMttoPrevCorr);
       document.getElementById("editHistDesc").value = r.descripcion || "";
       document.getElementById("editHistRepuestos").value = repuestosTxt;
       document.getElementById("editHistObservaciones").value = obsExtra.join(" • ");
@@ -1209,7 +1303,8 @@
       const obsAdicional = document.getElementById("editHistObservaciones").value.trim();
       const fechaProximaActividad = esFalla ? "" : formatearFechaCorta(document.getElementById("editHistProximo").value.trim());
       const prioridad = esFalla ? document.getElementById("editHistPrioridad").value : "";
-      const observaciones = esFalla ? "" : [descripcion ? `Trabajo: ${descripcion}` : "", repuestos ? `Repuestos: ${repuestos}` : "", obsAdicional].filter(Boolean).join(" | ");
+      const ordenMtto = (motivo.toLowerCase().includes("preventivo") || motivo.toLowerCase().includes("correctivo")) ? document.getElementById("editHistOrden").value.trim() : "";
+      const observaciones = esFalla ? "" : [ordenMtto ? `Orden: ${ordenMtto}` : "", descripcion ? `Trabajo: ${descripcion}` : "", repuestos ? `Repuestos: ${repuestos}` : "", obsAdicional].filter(Boolean).join(" | ");
 
       const esDesinc = motivo === "Desincorporación";
       const equipoSincronizado = {
@@ -1277,12 +1372,15 @@
       document.getElementById("srvModalTitulo").textContent = motivo;
       document.getElementById("srvFecha").value = hoyFormateado();
       document.getElementById("srvDescFalla").value = ""; document.getElementById("srvTrabajo").value = "";
+      document.getElementById("srvOrdenMtto").value = "";
       document.getElementById("srvRepuestos").value = ""; document.getElementById("srvObs").value = "";
       document.getElementById("srvFrecuencia").value = "90"; _fotosSrvPreparadas = [];
       document.getElementById("srvFotosInput").value = ""; document.getElementById("srvFotosPreview").innerHTML = "";
       setPrioridad("Media");
       document.getElementById("bloqueFalla").classList.toggle("hidden", !esFalla);
       document.getElementById("bloqueMtto").classList.toggle("hidden", esFalla);
+      const esMttoPrevCorr = motivo.toLowerCase().includes("preventivo") || motivo.toLowerCase().includes("correctivo");
+      document.getElementById("bloqueOrdenMtto").classList.toggle("hidden", !esMttoPrevCorr);
       document.getElementById("bloqueFrecuencia").classList.toggle("hidden", motivo === "Desincorporación");
       if (equipoPre) seleccionarEquipoEnFormulario(equipoPre); else limpiarSeleccionEquipo();
       abrirModal("modalServicio");
@@ -1331,11 +1429,12 @@
         servicio = { idServicio: "SRV-" + Date.now(), codigo: eq.codigo, equipo: eq.equipo, motivoOSrvicio: state.motivoActual, fechaServicio: fecha, usuario: usuarioNombre, prioridad: state.prioridadActual, descripcion: desc };
       } else {
         const trabajo = document.getElementById("srvTrabajo").value.trim();
+        const ordenMtto = (state.motivoActual.toLowerCase().includes("preventivo") || state.motivoActual.toLowerCase().includes("correctivo")) ? document.getElementById("srvOrdenMtto").value.trim() : "";
         const repuestos = document.getElementById("srvRepuestos").value.trim();
         const obsExtra = document.getElementById("srvObs").value.trim();
         const esDesinc = state.motivoActual === "Desincorporación";
         const fechaProx = esDesinc ? "" : sumarDias(fecha, document.getElementById("srvFrecuencia").value || 90);
-        const obsConsolidadas = [trabajo ? `Trabajo: ${trabajo}` : "", repuestos ? `Repuestos: ${repuestos}` : "", obsExtra].filter(Boolean).join(" | ");
+        const obsConsolidadas = [ordenMtto ? `Orden: ${ordenMtto}` : "", trabajo ? `Trabajo: ${trabajo}` : "", repuestos ? `Repuestos: ${repuestos}` : "", obsExtra].filter(Boolean).join(" | ");
         equipoActualizado = { ...eq, status: esDesinc ? "DESINCORPORADO" : "OPERATIVO", ubicacion, fechaUltimoMtto: fecha, motivoUltimoServicio: state.motivoActual, proximaActividad: esDesinc ? "" : "Mantenimiento preventivo", fechaProximaActividad: fechaProx, observaciones: obsConsolidadas || eq.observaciones || "" };
         servicio = { idServicio: "SRV-" + Date.now(), codigo: eq.codigo, equipo: eq.equipo, motivoOSrvicio: state.motivoActual, fechaServicio: fecha, proximaActividad: esDesinc ? "" : "Mantenimiento preventivo", fechaProximaActividad: fechaProx, observaciones: obsConsolidadas, usuario: usuarioNombre, descripcion: trabajo };
       }
@@ -1716,6 +1815,7 @@ function abrirModalUsuarios() {
 
     function seleccionarFechaAlmanaque(key) {
       state.filtroFechaProx = key;
+      state.filtroOrdenMtto = "";
       state.filtroStatus = "TODOS";
       document.getElementById("activeDateLabel").textContent = `Próx Mtto: ${key}`;
       document.getElementById("activeDateBar").classList.remove("hidden");
@@ -1733,6 +1833,7 @@ function abrirModalUsuarios() {
 
     function limpiarFiltroFecha() {
       state.filtroFechaProx = "";
+      state.filtroOrdenMtto = "";
       state.filtroStatus = "TODOS";
       document.getElementById("activeDateBar").classList.add("hidden");
       actualizarChipVistaActiva();
@@ -1775,6 +1876,7 @@ function abrirModalUsuarios() {
 
     function seleccionarVistaFiltro(filtro, el) {
       state.filtroFechaProx = "";
+      state.filtroOrdenMtto = "";
       document.getElementById("activeDateBar")?.classList.add("hidden");
       setFiltro(filtro, document.getElementById("chipVistaActiva") || el);
 
@@ -1791,6 +1893,12 @@ function abrirModalUsuarios() {
     function actualizarChipVistaActiva() {
       const chip = document.getElementById("chipVistaActiva");
       if (!chip) return;
+
+      if (state.filtroOrdenMtto) {
+        const cant = (state.equipos || []).filter(e => equipoTieneOrdenMtto(e.codigo, state.filtroOrdenMtto)).length;
+        chip.textContent = `OT: ${state.filtroOrdenMtto} (${cant})`;
+        return;
+      }
 
       if (state.filtroFechaProx) {
         const cant = (state.equipos || []).filter(e => formatearFechaCorta(e.fechaProximaActividad) === state.filtroFechaProx).length;
