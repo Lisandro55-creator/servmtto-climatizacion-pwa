@@ -1741,24 +1741,60 @@ function abrirModalUsuarios() {
     function seleccionarVistaFiltro(filtro, el) {
       state.filtroFechaProx = "";
       document.getElementById("activeDateBar")?.classList.add("hidden");
-      setFiltro(filtro, el);
+      setFiltro(filtro, document.getElementById("chipVistaActiva") || el);
 
       document.querySelectorAll("#vistaMenu .vista-item").forEach(item => {
         item.classList.toggle("active", item.dataset.filter === filtro);
       });
 
-      const etiquetas = {
-        TODOS: "Todos",
-        OPERATIVO: "Operativos",
-        PRESENTA_FALLA: "Con Falla",
-        DESINCORPORADO: "Desincorporados"
-      };
-      const btnVista = document.getElementById("btnVistaMenu");
-      if (btnVista) btnVista.textContent = `Vista: ${etiquetas[filtro] || "Todos"} ▾`;
+      actualizarChipVistaActiva();
       cerrarVistaMenu();
     }
 
     document.addEventListener("click", () => cerrarVistaMenu());
+
+    function actualizarChipVistaActiva() {
+      const chip = document.getElementById("chipVistaActiva");
+      if (!chip) return;
+
+      if (state.filtroFechaProx) {
+        const cant = (state.equipos || []).filter(e => formatearFechaCorta(e.fechaProximaActividad) === state.filtroFechaProx).length;
+        chip.textContent = `Próx Mtto: ${state.filtroFechaProx} (${cant})`;
+        return;
+      }
+
+      const equipos = state.equipos || [];
+      const mapa = {
+        TODOS: { label: "Todos", count: equipos.length },
+        OPERATIVO: { label: "Operativos", count: equipos.filter(e => (e.status || "OPERATIVO") === "OPERATIVO").length },
+        PRESENTA_FALLA: { label: "Con Falla", count: equipos.filter(e => e.status === "PRESENTA_FALLA").length },
+        DESINCORPORADO: { label: "Desincorporados", count: equipos.filter(e => e.status === "DESINCORPORADO").length }
+      };
+      const info = mapa[state.filtroStatus] || mapa.TODOS;
+      chip.textContent = `${info.label} (${info.count})`;
+    }
+
+    function accionChipVistaActiva() {
+      if (state.filtroFechaProx) {
+        abrirModalAlmanaque();
+      } else {
+        toggleVistaMenu({ stopPropagation: () => {} });
+      }
+    }
+
+    function seleccionarVistaFiltro(filtro, el) {
+      state.filtroFechaProx = "";
+      document.getElementById("activeDateBar")?.classList.add("hidden");
+      setFiltro(filtro, document.getElementById("chipVistaActiva") || el);
+
+      document.querySelectorAll("#vistaMenu .vista-item").forEach(item => {
+        item.classList.toggle("active", item.dataset.filter === filtro);
+      });
+
+      actualizarChipVistaActiva();
+      cerrarVistaMenu();
+    }
+    
   </script>
 </body>
 </html> 
