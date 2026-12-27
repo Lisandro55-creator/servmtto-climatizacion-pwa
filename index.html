@@ -541,7 +541,7 @@
         <div id="bloqueMtto" class="hidden">
           <div id="bloqueOrdenMtto" class="field">
             <label>Orden de Mtto</label>
-            <input id="srvOrdenMtto" class="input" placeholder="Ej. Dic26 o OT-104" />
+            <input id="srvOrdenMtto" class="input" placeholder="Ej. Dic26 o OM-104" />
           </div>
           <div class="field">
             <label>Descripción del trabajo</label>
@@ -633,7 +633,7 @@
 
       <div id="detHistVistaEdicion" class="hidden">
         <div class="field"><label>Fecha (dd-MM-yyyy)</label><input id="editHistFecha" class="input" /></div>
-        <div id="editHistGrupoOrden" class="field hidden"><label>Orden de Mtto</label><input id="editHistOrden" class="input" placeholder="Ej. Dic26 o OT-104" /></div>
+        <div id="editHistGrupoOrden" class="field hidden"><label>Orden de Mtto</label><input id="editHistOrden" class="input" placeholder="Ej. Dic26 o OM-104" /></div>
         <div class="field"><label>Descripción</label><textarea id="editHistDesc" class="textarea"></textarea></div>
         <div id="editHistGrupoRepuestos" class="field"><label>Repuestos</label><textarea id="editHistRepuestos" class="textarea" rows="2" style="min-height:58px;"></textarea></div>
         <div id="editHistGrupoObservaciones" class="field">
@@ -978,7 +978,7 @@
           const active = state.filtroOrdenMtto === o.orden ? "active" : "";
           const ordEsc = encodeURIComponent(o.orden);
           return `<button type="button" class="vista-item ${active}" onclick="seleccionarFiltroOrden('${ordEsc}')">
-            <span>OT: ${o.orden}</span><span class="vista-badge">${o.count}</span>
+            <span>OM: ${o.orden}</span><span class="vista-badge">${o.count}</span>
           </button>`;
         }).join("")}
       `;
@@ -1167,7 +1167,8 @@
       const lista = document.getElementById("histLista");
       lista.innerHTML = regs.length ? regs.map((r, i) => `
         <div class="history-item" onclick="abrirDetalleHistorial(${i})">
-          <div class="history-top"><strong>${r.motivoOSrvicio || "Servicio"}${extraerOrdenMtto(r.observaciones) ? ` • OT: ${extraerOrdenMtto(r.observaciones)}` : ""}</strong><span style="color:var(--accent);font-size:12px;font-weight:700;">${r.fechaServicio || ""}</span></div>
+          <div class="history-top"><strong>${r.motivoOSrvicio || "Servicio"}</strong><span style="color:var(--accent);font-size:12px;font-weight:700;">${r.fechaServicio || ""}</span></div>
+          ${extraerOrdenMtto(r.observaciones) ? `<div style="font-size:12.5px;color:var(--accent);font-weight:700;margin-bottom:4px;overflow-wrap:anywhere;">OM: ${extraerOrdenMtto(r.observaciones)}</div>` : ""}
           <div style="font-size:13px;">Descripción: ${r.descripcion || r.observaciones || "Sin descripción"}</div>
           <div style="font-size:12.5px;color:var(--muted);">Reportado por: ${resolverNombreUsuario(r.usuario)}</div>
         </div>`).join("") : `<div style="color:var(--muted);padding:16px;text-align:center;">Sin registros.</div>`;
@@ -1896,7 +1897,7 @@ function abrirModalUsuarios() {
 
       if (state.filtroOrdenMtto) {
         const cant = (state.equipos || []).filter(e => equipoTieneOrdenMtto(e.codigo, state.filtroOrdenMtto)).length;
-        chip.textContent = `OT: ${state.filtroOrdenMtto} (${cant})`;
+        chip.textContent = `OM: ${state.filtroOrdenMtto} (${cant})`;
         return;
       }
 
