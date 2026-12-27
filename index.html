@@ -1739,15 +1739,39 @@ function abrirModalUsuarios() {
       renderEquipos();
     }
 
+    function posicionarVistaMenu() {
+      const btn = document.getElementById("btnVistaMenu");
+      const menu = document.getElementById("vistaMenu");
+      if (!btn || !menu || menu.classList.contains("hidden")) return;
+      const rect = btn.getBoundingClientRect();
+      menu.style.position = "fixed";
+      menu.style.top = `${Math.round(rect.bottom + 6)}px`;
+      menu.style.left = `${Math.max(12, Math.round(rect.left))}px`;
+      menu.style.zIndex = "120";
+      menu.style.maxHeight = `${Math.max(140, window.innerHeight - rect.bottom - 18)}px`;
+      menu.style.overflowY = "auto";
+    }
+
     function toggleVistaMenu(e) {
       e.stopPropagation();
-      document.getElementById("vistaMenu").classList.toggle("hidden");
+      const menu = document.getElementById("vistaMenu");
+      if (!menu) return;
+      menu.classList.toggle("hidden");
+      if (!menu.classList.contains("hidden")) {
+        posicionarVistaMenu();
+      }
     }
 
     function cerrarVistaMenu() {
       const menu = document.getElementById("vistaMenu");
       if (menu) menu.classList.add("hidden");
     }
+
+    window.addEventListener("resize", posicionarVistaMenu);
+    window.addEventListener("scroll", () => {
+      const menu = document.getElementById("vistaMenu");
+      if (menu && !menu.classList.contains("hidden")) posicionarVistaMenu();
+    }, true);
 
     function seleccionarVistaFiltro(filtro, el) {
       state.filtroFechaProx = "";
