@@ -311,6 +311,25 @@
       background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.45);
       border-radius: 12px; padding: 9px 13px; margin-bottom: 12px; font-size: 13px; font-weight: 700;
     }
+
+    .vista-wrap { position: relative; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .vista-menu {
+      position: absolute; top: calc(100% + 6px); left: 0; z-index: 60;
+      min-width: 225px; padding: 6px; border-radius: 14px;
+      background: var(--surface); border: 1px solid var(--border);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .vista-item {
+      width: 100%; border: 0; background: transparent; color: var(--text);
+      padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      cursor: pointer; text-align: left;
+    }
+    .vista-item:hover { background: var(--surface-2); }
+    .vista-item.active { background: rgba(16, 185, 129, 0.16); color: #34D399; }
+    .vista-sep { height: 1px; background: var(--border); margin: 4px 6px; }
+    .vista-badge { font-size: 11.5px; opacity: 0.85; }
   </style>
 </head>
 <body>
@@ -381,11 +400,32 @@
     <main class="container">
       <input id="searchInput" class="search-box" placeholder="Buscar por código, equipo, serial o ubicación..." oninput="renderEquipos()" />
       <div class="chips-row" id="statusChips">
-        <button class="chip active" data-filter="TODOS" onclick="setFiltro('TODOS', this)">Todos (<span id="cntTodos">0</span>)</button>
-        <button class="chip" data-filter="OPERATIVO" onclick="setFiltro('OPERATIVO', this)">Operativos (<span id="cntOp">0</span>)</button>
-        <button class="chip" data-filter="PRESENTA_FALLA" onclick="setFiltro('PRESENTA_FALLA', this)">Con Falla (<span id="cntFalla">0</span>)</button>
-        <button class="chip" data-filter="DESINCORPORADO" onclick="setFiltro('DESINCORPORADO', this)">Desincorporados (<span id="cntDes">0</span>)</button>
-        <button class="chip" data-filter="PROX_MTTO" onclick="setFiltroCalendario(this)">Próx Mtto (<span id="cntProx">0</span>)</button>
+        <div class="vista-wrap">
+          <button type="button" class="chip" id="btnVistaMenu" onclick="toggleVistaMenu(event)">
+            Vista ▾
+          </button>
+          <div id="vistaMenu" class="vista-menu hidden" onclick="event.stopPropagation()">
+            <button type="button" class="vista-item active" data-filter="TODOS" onclick="seleccionarVistaFiltro('TODOS', this)">
+              <span>Todos</span><span class="vista-badge" id="cntTodos">0</span>
+            </button>
+            <button type="button" class="vista-item" data-filter="OPERATIVO" onclick="seleccionarVistaFiltro('OPERATIVO', this)">
+              <span>Operativos</span><span class="vista-badge" id="cntOp">0</span>
+            </button>
+            <button type="button" class="vista-item" data-filter="PRESENTA_FALLA" onclick="seleccionarVistaFiltro('PRESENTA_FALLA', this)">
+              <span>Con Falla</span><span class="vista-badge" id="cntFalla">0</span>
+            </button>
+            <button type="button" class="vista-item" data-filter="DESINCORPORADO" onclick="seleccionarVistaFiltro('DESINCORPORADO', this)">
+              <span>Desincorporados</span><span class="vista-badge" id="cntDes">0</span>
+            </button>
+            <div class="vista-sep"></div>
+            <button type="button" class="vista-item" data-filter="PROX_MTTO" onclick="cerrarVistaMenu(); setFiltroCalendario(document.getElementById('btnVistaMenu'));">
+              <span>Próx Mtto (Almanaque)</span><span class="vista-badge" id="cntProx">0</span>
+            </button>
+          </div>
+        </div>
+        <button type="button" class="chip active" data-filter="TODOS" onclick="seleccionarVistaFiltro('TODOS', this)">
+          Todos (<span id="cntTodosChip">0</span>)
+        </button>
       </div>
       <div id="activeDateBar" class="active-date-bar hidden">
         <span id="activeDateLabel">Fecha seleccionada: —</span>
@@ -933,6 +973,7 @@
       document.getElementById("cntFalla").textContent = state.equipos.filter(e => e.status === "PRESENTA_FALLA").length;
       document.getElementById("cntDes").textContent = state.equipos.filter(e => e.status === "DESINCORPORADO").length;
       document.getElementById("cntProx").textContent = state.equipos.filter(e => Boolean(formatearFechaCorta(e.fechaProximaActividad))).length;
+    actualizarChipVistaActiva();
     }
 
     function toggleMenuTarjeta(e, id) { e.stopPropagation(); const t = document.getElementById(id); const open = t && t.classList.contains("open"); cerrarMenusTarjeta(); if (t && !open) t.classList.add("open"); }
@@ -1684,6 +1725,38 @@ function abrirModalUsuarios() {
       if (btnTodos) setFiltro("TODOS", btnTodos);
       else renderEquipos();
     }
+
+    function toggleVistaMenu(e) {
+      e.stopPropagation();
+      document.getElementById("vistaMenu").classList.toggle("hidden");
+    }
+
+    function cerrarVistaMenu() {
+      const menu = document.getElementById("vistaMenu");
+      if (menu) menu.classList.add("hidden");
+    }
+
+    function seleccionarVistaFiltro(filtro, el) {
+      state.filtroFechaProx = "";
+      document.getElementById("activeDateBar")?.classList.add("hidden");
+      setFiltro(filtro, el);
+
+      document.querySelectorAll("#vistaMenu .vista-item").forEach(item => {
+        item.classList.toggle("active", item.dataset.filter === filtro);
+      });
+
+      const etiquetas = {
+        TODOS: "Todos",
+        OPERATIVO: "Operativos",
+        PRESENTA_FALLA: "Con Falla",
+        DESINCORPORADO: "Desincorporados"
+      };
+      const btnVista = document.getElementById("btnVistaMenu");
+      if (btnVista) btnVista.textContent = `Vista: ${etiquetas[filtro] || "Todos"} ▾`;
+      cerrarVistaMenu();
+    }
+
+    document.addEventListener("click", () => cerrarVistaMenu());
   </script>
 </body>
 </html> 
