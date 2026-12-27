@@ -968,6 +968,23 @@
 
     const OM_PENDIENTES_STORAGE_KEY = "servmtto_om_pendientes_v1";
 
+    function sanitizarOmPendiente(valor) {
+      const s = String(valor || "").trim();
+      if (!s) return "";
+      if (/\bGMT[+-]\d{4}\b|\bUTC\b|\b00:00:00\b/i.test(s)) return "";
+      return s.toUpperCase();
+    }
+
+    function obtenerOmPendienteEquipo(eq) {
+      if (!eq) return "";
+      const directo = sanitizarOmPendiente(
+        eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || ""
+      );
+      if (directo) return directo;
+      const codeKey = String(eq.codigo || "").trim().toUpperCase();
+      const localMap = cargarMapaOmPendientesLocal();
+      return sanitizarOmPendiente(localMap[codeKey] || "");
+    }
     function cargarMapaOmPendientesLocal() {
       try {
         return JSON.parse(localStorage.getItem(OM_PENDIENTES_STORAGE_KEY) || "{}") || {};
@@ -1136,11 +1153,17 @@
         const localOmMap = cargarMapaOmPendientesLocal();
         state.equipos = (data.equipos || []).map(eq => {
           const codeKey = String(eq.codigo || "").trim().toUpperCase();
-          const omBackend = String(eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || eq.observaciones || "").trim();
-          const omExtraida = /^orden\s*(?:de\s*mtto)?\s*pendiente\s*:/i.test(omBackend)
-            ? omBackend.replace(/^orden\s*(?:de\s*mtto)?\s*pendiente\s*:\s*/i, "").trim()
-            : (eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || "");
-          const omFinal = String(omExtraida || localOmMap[codeKey] || "").trim().toUpperCase();
+          const rawOm = eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || "";
+          const omExtraida = /^orden\s*(?:de\s*mtto)?\s*pendiente\s*:/i.test(String(rawOm))
+            ? String(rawOm).replace(/^orden\s*(?:de\s*mtto)?\s*pendiente\s*:\s*/i, "").trim()
+            : rawOm;
+          const omBackend = sanitizarOmPendiente(omExtraida);
+          const omFinal = omBackend || sanitizarOmPendiente(localOmMap[codeKey] || "");
+
+          if (omBackend) {
+            localOmMap[codeKey] = omBackend;
+          }
+
           return {
             ...eq,
             ordenMttoPendiente: omFinal,
@@ -1149,6 +1172,7 @@
             fechaProximaActividad: formatearFechaCorta(eq.fechaProximaActividad)
           };
         });
+        guardarMapaOmPendientesLocal(localOmMap);
         state.servicios = (data.servicios || []).map(s => ({
           ...s, fechaServicio: formatearFechaCorta(s.fechaServicio), fechaProximaActividad: formatearFechaCorta(s.fechaProximaActividad)
         }));
