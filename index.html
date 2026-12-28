@@ -450,25 +450,26 @@
 
     <button class="fab" title="Registrar reporte" onclick="abrirSelectorMotivo(null)">+</button>
   </div>
-  <!-- MODAL ÓRDENES PENDIENTES -->
+  <!-- MODAL BUSCAR ORDEN DE MTTO -->
   <div id="modalBuscarOrdenMtto" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
         <div>
-          <h2 class="modal-title">Órdenes pendientes</h2>
-          <div style="font-size:12.5px;color:var(--muted);">Elige una OM para mostrar sus equipos</div>
+          <h2 class="modal-title">Buscar Orden de Mtto</h2>
+          <div style="font-size:12.5px;color:var(--muted);">Escribe una OM para filtrar o elige una sugerencia</div>
         </div>
         <button type="button" class="icon-btn" onclick="cerrarModal('modalBuscarOrdenMtto')">✕</button>
       </div>
       <div class="field">
-        <label>Orden pendiente asignada</label>
-        <select id="selectOrdenPendiente" class="select" onchange="seleccionarOrdenPendienteDesdeSelect(this.value)">
-          <option value="">— Selecciona una OM pendiente —</option>
-        </select>
+        <input id="buscarOrdenMttoInput" class="input" placeholder="Ej. Dic26, OM-104..." oninput="renderListaOrdenesMtto()" onkeydown="if(event.key==='Enter'){event.preventDefault();aplicarOrdenMttoManual();}" />
       </div>
-      <div id="listaOrdenesMttoResultados" style="font-size:12.5px;color:var(--muted);"></div>
-      <div style="display:flex;gap:8px;margin-top:14px;">
-        <button type="button" class="btn btn-secondary" style="flex:1;" onclick="cerrarModal('modalBuscarOrdenMtto'); limpiarFiltroFecha();">Ver todos</button>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+        <button type="button" id="btnSoloPendientesOm" class="btn btn-secondary btn-xs" onclick="toggleSoloPendientesOrdenMtto()">⏳ Solo pendientes por ejecutar</button>
+      </div>
+      <div id="listaOrdenesMttoResultados" style="max-height:260px;overflow-y:auto;"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button type="button" class="btn btn-secondary" style="flex:1;" onclick="cerrarModal('modalBuscarOrdenMtto'); limpiarFiltroFecha();">Limpiar filtro</button>
+        <button type="button" class="btn btn-primary" style="flex:1;" onclick="aplicarOrdenMttoManual()">Aplicar</button>
       </div>
     </div>
   </div>
@@ -968,23 +969,6 @@
 
     const OM_PENDIENTES_STORAGE_KEY = "servmtto_om_pendientes_v1";
 
-    function sanitizarOmPendiente(valor) {
-      const s = String(valor || "").trim();
-      if (!s) return "";
-      if (/\bGMT[+-]\d{4}\b|\bUTC\b|\b00:00:00\b/i.test(s)) return "";
-      return s.toUpperCase();
-    }
-
-    function obtenerOmPendienteEquipo(eq) {
-      if (!eq) return "";
-      const directo = sanitizarOmPendiente(
-        eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || ""
-      );
-      if (directo) return directo;
-      const codeKey = String(eq.codigo || "").trim().toUpperCase();
-      const localMap = cargarMapaOmPendientesLocal();
-      return sanitizarOmPendiente(localMap[codeKey] || "");
-    }
     function cargarMapaOmPendientesLocal() {
       try {
         return JSON.parse(localStorage.getItem(OM_PENDIENTES_STORAGE_KEY) || "{}") || {};
@@ -1008,27 +992,36 @@
       return String(localMap[codeKey] || "").trim();
     }
 
-    function obtenerOrdenesPendientesUnicas() {
+    function obtenerOrdenesUnicas() {
       const mapa = {};
+      // 1) Órdenes ejecutadas en historial
+      (state.servicios || []).forEach(s => {
+        const motivo = String(s.motivoOSrvicio || "").toLowerCase();
+        if (!motivo.includes("preventivo") && !motivo.includes("correctivo")) return;
+        const orden = extraerOrdenMtto(s.observaciones);
+        if (!orden) return;
+        const eqCode = String(s.codigo || "").trim().toLowerCase();
+        if (!eqCode) return;
+        if (!mapa[orden]) mapa[orden] = { equipos: new Set(), pendientes: 0, ejecutados: 0 };
+        mapa[orden].equipos.add(eqCode);
+      });
+      // 2) Órdenes asignadas pendientes por ejecutar (ficha técnica / cola)
       (state.equipos || []).forEach(eq => {
-        const omPend = obtenerOmPendienteEquipo(eq).trim().toUpperCase();
+        const omPend = obtenerOmPendienteEquipo(eq);
         if (!omPend) return;
         const eqCode = String(eq.codigo || "").trim().toLowerCase();
         if (!eqCode) return;
-        if (!mapa[omPend]) mapa[omPend] = new Set();
-        mapa[omPend].add(eqCode);
+        if (!mapa[omPend]) mapa[omPend] = { equipos: new Set(), pendientes: 0, ejecutados: 0 };
+        mapa[omPend].equipos.add(eqCode);
+        mapa[omPend].pendientes += 1;
       });
       return Object.keys(mapa)
         .sort((a, b) => a.localeCompare(b, "es", { numeric: true, sensitivity: "base" }))
         .map(orden => ({
           orden,
-          count: mapa[orden].size,
-          pendientes: mapa[orden].size
+          count: mapa[orden].equipos.size,
+          pendientes: mapa[orden].pendientes
         }));
-    }
-
-    function obtenerOrdenesUnicas() {
-      return obtenerOrdenesPendientesUnicas();
     }
 
     function equipoTieneOrdenMtto(codigo, ordenObjetivo) {
@@ -1079,7 +1072,6 @@
 
       actualizarContadores();
       renderEquipos();
-      cerrarModal("modalDetalleEquipo");
       if (sincronizadoSheets) {
         toast(nuevaOm ? `OM ${nuevaOm} guardada en Sheets para ${eq.codigo}` : `OM pendiente removida en Sheets de ${eq.codigo}`);
       } else {
@@ -1090,43 +1082,85 @@
     function renderVistaOrdenes() {
       const cont = document.getElementById("vistaOrdenesList");
       if (!cont) return;
-      const ordenes = obtenerOrdenesPendientesUnicas();
+      const ordenes = obtenerOrdenesUnicas();
       const active = state.filtroOrdenMtto ? "active" : "";
-      const etiqueta = state.filtroOrdenMtto ? `Órdenes pendientes (${state.filtroOrdenMtto})` : "Órdenes pendientes";
+      const etiqueta = state.filtroOrdenMtto ? `OM: ${state.filtroOrdenMtto}` : "Orden de Mtto";
       cont.innerHTML = `
         <div class="vista-sep"></div>
         <button type="button" class="vista-item ${active}" onclick="abrirModalBuscarOrdenMtto()">
-          <span>⏳ ${etiqueta}</span><span class="vista-badge">${ordenes.length}</span>
+          <span>🔍 ${etiqueta}</span><span class="vista-badge">${ordenes.length}</span>
         </button>
       `;
     }
 
     function abrirModalBuscarOrdenMtto() {
       cerrarVistaMenu();
-      const sel = document.getElementById("selectOrdenPendiente");
-      const info = document.getElementById("listaOrdenesMttoResultados");
-      const ordenes = obtenerOrdenesPendientesUnicas();
-      if (sel) {
-        sel.innerHTML = `<option value="">— Selecciona una OM pendiente —</option>` + ordenes.map(o =>
-          `<option value="${encodeURIComponent(o.orden)}" ${state.filtroOrdenMtto === o.orden ? "selected" : ""}>${o.orden} (${o.count} equipo${o.count === 1 ? "" : "s"})</option>`
-        ).join("");
+      const input = document.getElementById("buscarOrdenMttoInput");
+      if (input) {
+        input.value = state.filtroOrdenMtto || "";
+        setTimeout(() => input.focus(), 60);
       }
-      if (info) {
-        info.textContent = ordenes.length
-          ? `${ordenes.length} orden(es) pendiente(s) disponible(s).`
-          : "No hay órdenes pendientes asignadas en los equipos.";
-      }
+      actualizarBotonSoloPendientesOm();
+      renderListaOrdenesMtto();
       abrirModal("modalBuscarOrdenMtto");
     }
 
-    function seleccionarOrdenPendienteDesdeSelect(ordEnc) {
+    function actualizarBotonSoloPendientesOm() {
+      const btn = document.getElementById("btnSoloPendientesOm");
+      if (!btn) return;
+      const activo = Boolean(state.soloPendientesOrdenMtto);
+      btn.classList.toggle("btn-primary", activo);
+      btn.classList.toggle("btn-secondary", !activo);
+      btn.style.color = activo ? "#052E16" : "";
+    }
+
+    function toggleSoloPendientesOrdenMtto() {
+      state.soloPendientesOrdenMtto = !state.soloPendientesOrdenMtto;
+      actualizarBotonSoloPendientesOm();
+      renderListaOrdenesMtto();
+      if (state.filtroOrdenMtto) {
+        actualizarChipVistaActiva();
+        renderEquipos();
+      }
+    }
+
+    function renderListaOrdenesMtto() {
+      const cont = document.getElementById("listaOrdenesMttoResultados");
+      if (!cont) return;
+      const q = (document.getElementById("buscarOrdenMttoInput")?.value || "").trim().toLowerCase();
+      const ordenes = obtenerOrdenesUnicas().filter(o => {
+        if (state.soloPendientesOrdenMtto && !(o.pendientes > 0)) return false;
+        return !q || o.orden.toLowerCase().includes(q);
+      });
+      if (!ordenes.length) {
+        cont.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:12px;text-align:center;">No se encontraron órdenes de mtto${q ? ` para "${q}"` : ""}.</div>`;
+        return;
+      }
+      cont.innerHTML = ordenes.map(o => {
+        const active = state.filtroOrdenMtto === o.orden ? "active" : "";
+        const ordEsc = encodeURIComponent(o.orden);
+        return `<button type="button" class="vista-item ${active}" style="background:var(--surface-2);border:1px solid var(--border);margin-bottom:6px;" onclick="aplicarOrdenMttoDesdeModal('${ordEsc}')">
+          <span>OM: ${o.orden}</span><span class="vista-badge">${o.pendientes ? `${o.pendientes} pend / ` : ""}${o.count} eq</span>
+        </button>`;
+      }).join("");
+    }
+
+    function aplicarOrdenMttoDesdeModal(ordEnc) {
       cerrarModal("modalBuscarOrdenMtto");
-      if (!ordEnc) {
+      seleccionarFiltroOrden(ordEnc);
+    }
+
+    function aplicarOrdenMttoManual() {
+      const raw = (document.getElementById("buscarOrdenMttoInput")?.value || "").trim();
+      if (!raw) {
+        cerrarModal("modalBuscarOrdenMtto");
         limpiarFiltroFecha();
         return;
       }
-      state.soloPendientesOrdenMtto = true;
-      seleccionarFiltroOrden(ordEnc);
+      const ordenes = obtenerOrdenesUnicas();
+      const match = ordenes.find(o => o.orden.toLowerCase() === raw.toLowerCase()) || ordenes.find(o => o.orden.toLowerCase().includes(raw.toLowerCase()));
+      cerrarModal("modalBuscarOrdenMtto");
+      seleccionarFiltroOrden(encodeURIComponent(match ? match.orden : raw));
     }
 
     function seleccionarFiltroOrden(ordEnc) {
@@ -1153,17 +1187,11 @@
         const localOmMap = cargarMapaOmPendientesLocal();
         state.equipos = (data.equipos || []).map(eq => {
           const codeKey = String(eq.codigo || "").trim().toUpperCase();
-          const rawOm = eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || "";
-          const omExtraida = /^orden\s*(?:de\s*mtto)?\s*pendiente\s*:/i.test(String(rawOm))
-            ? String(rawOm).replace(/^orden\s*(?:de\s*mtto)?\s*pendiente\s*:\s*/i, "").trim()
-            : rawOm;
-          const omBackend = sanitizarOmPendiente(omExtraida);
-          const omFinal = omBackend || sanitizarOmPendiente(localOmMap[codeKey] || "");
-
-          if (omBackend) {
-            localOmMap[codeKey] = omBackend;
-          }
-
+          const omBackend = String(eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || eq.observaciones || "").trim();
+          const omExtraida = /^orden\s*(?:de\s*mtto)?\s*pendiente\s*:/i.test(omBackend)
+            ? omBackend.replace(/^orden\s*(?:de\s*mtto)?\s*pendiente\s*:\s*/i, "").trim()
+            : (eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || "");
+          const omFinal = String(omExtraida || localOmMap[codeKey] || "").trim().toUpperCase();
           return {
             ...eq,
             ordenMttoPendiente: omFinal,
@@ -1172,7 +1200,6 @@
             fechaProximaActividad: formatearFechaCorta(eq.fechaProximaActividad)
           };
         });
-        guardarMapaOmPendientesLocal(localOmMap);
         state.servicios = (data.servicios || []).map(s => ({
           ...s, fechaServicio: formatearFechaCorta(s.fechaServicio), fechaProximaActividad: formatearFechaCorta(s.fechaProximaActividad)
         }));
