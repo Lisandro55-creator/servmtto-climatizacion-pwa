@@ -703,7 +703,11 @@
       <div class="field"><label>Características / Modelo</label><textarea id="detEqCarac" class="textarea" readonly rows="3" style="min-height:68px;"></textarea></div>
       <div class="field"><label>Fecha de adquisición</label><input id="detEqFechaAdq" class="input" readonly /></div>
       <div class="field"><label>Ubicación</label><input id="detEqUbicacion" class="input" readonly /></div>
-      <div class="field"><label>Último mantenimiento</label><input id="detEqUltimoMtto" class="input" readonly /></div>
+      <div class="field">
+  <label>Último mantenimiento</label>
+  <input id="detEqUltimoMtto" class="input" readonly />
+  <div id="detEqUltimoMttoOm" style="font-size:12px;font-weight:700;color:var(--accent);margin-top:4px;"></div>
+</div>
       <div class="field"><label>Próximo mantenimiento</label><input id="detEqProxima" class="input" readonly /></div>
       <div class="field">
         <label>OM asignada (pendiente por ejecutar)</label>
@@ -969,6 +973,25 @@
 
     const OM_PENDIENTES_STORAGE_KEY = "servmtto_om_pendientes_v1";
 
+    function obtenerOrdenUltimoMtto(eq) {
+      if (!eq) return "";
+      const codeLow = String(eq.codigo || "").trim().toLowerCase();
+      const fechaUlt = formatearFechaCorta(eq.fechaUltimoMtto);
+
+      // 1) Buscar en el historial (servicios) el último registro de este equipo
+      const srvsEq = (state.servicios || []).filter(s =>
+        String(s.codigo || "").trim().toLowerCase() === codeLow
+      );
+      if (fechaUlt) {
+        const matchFecha = srvsEq.slice().reverse().find(s =>
+          formatearFechaCorta(s.fechaServicio) === fechaUlt && extraerOrdenMtto(s.observaciones)
+        );
+        if (matchFecha) return extraerOrdenMtto(matchFecha.observaciones);
+      }
+      // 2) Respaldo: extraer de eq.observaciones
+      return extraerOrdenMtto(eq.observaciones);
+    }
+    
     function cargarMapaOmPendientesLocal() {
       try {
         return JSON.parse(localStorage.getItem(OM_PENDIENTES_STORAGE_KEY) || "{}") || {};
@@ -1311,7 +1334,7 @@
                 ${eq.fechaProximaActividad ? `<span class="eq-next-date">Próx: ${eq.fechaProximaActividad}</span>` : ""}
               </span>
             </div>
-            <div class="eq-last-mtto"><strong>Último mtto:</strong> ${eq.fechaUltimoMtto || "Sin registro"}${eq.motivoUltimoServicio ? ` (${eq.motivoUltimoServicio})` : ""}</div>
+            <div class="eq-last-mtto"><<div class="eq-last-mtto"><strong>Último mtto:</strong> ${eq.fechaUltimoMtto || "Sin registro"}${eq.motivoUltimoServicio ? ` (${eq.motivoUltimoServicio})` : ""}${obtenerOrdenUltimoMtto(eq) ? ` <strong style="color:var(--accent);margin-left:6px;">${obtenerOrdenUltimoMtto(eq)}</strong>` : ""}</div>
             <div class="card-footer-dots" onclick="event.stopPropagation()">
               <div class="card-menu-wrap">
                 <button type="button" class="btn-dots" onclick="toggleMenuTarjeta(event, '${menuId}')">⋮</button>
@@ -1352,6 +1375,11 @@
       document.getElementById("detEqUbicacion").value = eq.ubicacion || "";
       state._detalleEquipoCodigoActual = eq.codigo;
       document.getElementById("detEqUltimoMtto").value = eq.fechaUltimoMtto || "Sin registro";
+      const elOmUlt = document.getElementById("detEqUltimoMttoOm");
+if (elOmUlt) {
+  const omUlt = obtenerOrdenUltimoMtto(eq);
+  elOmUlt.textContent = omUlt ? `OM asignada: ${omUlt}` : "";
+}
       document.getElementById("detEqProxima").value = eq.fechaProximaActividad || "No programado";
       const omPendEl = document.getElementById("detEqOmPendiente");
       if (omPendEl) omPendEl.value = obtenerOmPendienteEquipo(eq);
