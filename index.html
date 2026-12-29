@@ -1334,7 +1334,7 @@
                 ${eq.fechaProximaActividad ? `<span class="eq-next-date">Próx: ${eq.fechaProximaActividad}</span>` : ""}
               </span>
             </div>
-            <div class="eq-last-mtto"><div class="eq-last-mtto"><strong>Último mtto:</strong> ${eq.fechaUltimoMtto || "Sin registro"}${eq.motivoUltimoServicio ? ` (${eq.motivoUltimoServicio})` : ""}${obtenerOrdenUltimoMtto(eq) ? ` <strong style="color:var(--accent);margin-left:6px;">${obtenerOrdenUltimoMtto(eq)}</strong>` : ""}</div>
+            <div class="eq-last-mtto"><strong>Último mtto:</strong> ${eq.fechaUltimoMtto || "Sin registro"}${eq.motivoUltimoServicio ? ` (${eq.motivoUltimoServicio})` : ""}${obtenerOrdenUltimoMtto(eq) ? ` <strong style="color:var(--accent);margin-left:6px;">${obtenerOrdenUltimoMtto(eq)}</strong>` : ""}</div>
             <div class="card-footer-dots" onclick="event.stopPropagation()">
               <div class="card-menu-wrap">
                 <button type="button" class="btn-dots" onclick="toggleMenuTarjeta(event, '${menuId}')">⋮</button>
