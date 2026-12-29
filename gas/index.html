@@ -433,6 +433,7 @@
             <button type="button" class="vista-item" data-filter="PROX_MTTO" onclick="cerrarVistaMenu(); setFiltroCalendario(document.getElementById('btnVistaMenu'));">
               <span>Próx Mtto (Almanaque)</span><span class="vista-badge" id="cntProx">0</span>
             </button>
+            <div id="vistaOrdenesList"></div>
           </div>
         </div>
         <span id="chipVistaActiva" class="vista-status-text">Todos (0)</span>
@@ -449,6 +450,30 @@
 
     <button class="fab" title="Registrar reporte" onclick="abrirSelectorMotivo(null)">+</button>
   </div>
+  <!-- MODAL BUSCAR ORDEN DE MTTO -->
+  <div id="modalBuscarOrdenMtto" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Buscar Orden de Mtto</h2>
+          <div style="font-size:12.5px;color:var(--muted);">Escribe una OM para filtrar o elige una sugerencia</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="cerrarModal('modalBuscarOrdenMtto')">✕</button>
+      </div>
+      <div class="field">
+        <input id="buscarOrdenMttoInput" class="input" placeholder="Ej. Dic26, OM-104..." oninput="renderListaOrdenesMtto()" onkeydown="if(event.key==='Enter'){event.preventDefault();aplicarOrdenMttoManual();}" />
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+        <button type="button" id="btnSoloPendientesOm" class="btn btn-secondary btn-xs" onclick="toggleSoloPendientesOrdenMtto()">⏳ Solo pendientes por ejecutar</button>
+      </div>
+      <div id="listaOrdenesMttoResultados" style="max-height:260px;overflow-y:auto;"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button type="button" class="btn btn-secondary" style="flex:1;" onclick="cerrarModal('modalBuscarOrdenMtto'); limpiarFiltroFecha();">Limpiar filtro</button>
+        <button type="button" class="btn btn-primary" style="flex:1;" onclick="aplicarOrdenMttoManual()">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
 <!-- MODAL ALMANAQUE PRÓX MTTO -->
   <div id="modalAlmanaque" class="modal-backdrop">
     <div class="modal">
@@ -538,6 +563,10 @@
           </div>
         </div>
         <div id="bloqueMtto" class="hidden">
+          <div id="bloqueOrdenMtto" class="field">
+            <label>Orden de Mtto</label>
+            <input id="srvOrdenMtto" class="input" placeholder="Ej. Dic26 o OM-104" />
+          </div>
           <div class="field">
             <label>Descripción del trabajo</label>
             <textarea id="srvTrabajo" class="textarea" placeholder="Detalle del mantenimiento realizado..."></textarea>
@@ -602,6 +631,7 @@
       </div>
 
       <div id="detHistVistaLectura">
+        <div id="detHistGrupoOrden" class="field hidden"><label>Orden de Mtto</label><div id="detHistOrden" class="detail-box">—</div></div>
         <div class="field"><label>Descripción</label><div id="detHistDesc" class="detail-box">—</div></div>
         <div id="detHistGrupoRepuestos" class="field"><label>Repuestos</label><div id="detHistRepuestos" class="detail-box">—</div></div>
         <div id="detHistGrupoObservaciones" class="field">
@@ -627,6 +657,7 @@
 
       <div id="detHistVistaEdicion" class="hidden">
         <div class="field"><label>Fecha (dd-MM-yyyy)</label><input id="editHistFecha" class="input" /></div>
+        <div id="editHistGrupoOrden" class="field hidden"><label>Orden de Mtto</label><input id="editHistOrden" class="input" placeholder="Ej. Dic26 o OM-104" /></div>
         <div class="field"><label>Descripción</label><textarea id="editHistDesc" class="textarea"></textarea></div>
         <div id="editHistGrupoRepuestos" class="field"><label>Repuestos</label><textarea id="editHistRepuestos" class="textarea" rows="2" style="min-height:58px;"></textarea></div>
         <div id="editHistGrupoObservaciones" class="field">
@@ -672,8 +703,20 @@
       <div class="field"><label>Características / Modelo</label><textarea id="detEqCarac" class="textarea" readonly rows="3" style="min-height:68px;"></textarea></div>
       <div class="field"><label>Fecha de adquisición</label><input id="detEqFechaAdq" class="input" readonly /></div>
       <div class="field"><label>Ubicación</label><input id="detEqUbicacion" class="input" readonly /></div>
-      <div class="field"><label>Último mantenimiento</label><input id="detEqUltimoMtto" class="input" readonly /></div>
+      <div class="field">
+  <label>Último mantenimiento</label>
+  <input id="detEqUltimoMtto" class="input" readonly />
+  <div id="detEqUltimoMttoOm" style="font-size:12px;font-weight:700;color:var(--accent);margin-top:4px;"></div>
+</div>
       <div class="field"><label>Próximo mantenimiento</label><input id="detEqProxima" class="input" readonly /></div>
+      <div class="field">
+        <label>OM asignada (pendiente por ejecutar)</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="detEqOmPendiente" class="input" placeholder="Ej. ENE27 (vacío para quitar)" />
+          <button type="button" id="btnGuardarOmPendiente" class="btn btn-primary" style="white-space:nowrap;" onclick="guardarOmPendienteEquipo()">Asignar OM</button>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">No altera el historial ni la fecha de último mantenimiento.</div>
+      </div>
       <div class="card-actions" style="justify-content:space-between;margin-top:16px;flex-wrap:wrap;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="btnDetEqHistorial" class="btn btn-secondary">📋 Historial</button>
@@ -827,6 +870,8 @@
       scriptUrl: DEFAULT_SCRIPT_URL, equipos: [], servicios: [], usuarios: [],
       partesCatalogo: [], equipoPartes: [], usuarioActual: null, filtroStatus: "TODOS",
       filtroFechaProx: "",
+      filtroOrdenMtto: "",
+      soloPendientesOrdenMtto: false,
       motivoActual: "Reportar Falla", equipoPreseleccionadoMotivo: null, equipoSeleccionadoSrv: null,
       equipoRepuestosActual: null, repuestoEditandoVinculo: null, prioridadActual: "Media", editandoEquipo: false
     };
@@ -920,16 +965,272 @@
       return { name: file.name.replace(/\.\w+$/, ".jpg"), base64: dataUrl.split(",")[1], preview: dataUrl };
     }
 
+    function extraerOrdenMtto(observaciones) {
+      const partes = String(observaciones || "").split("|").map(p => p.trim()).filter(Boolean);
+      const found = partes.find(p => /^orden(?:\s+de\s+mtto)?\s*:/i.test(p));
+      return found ? found.replace(/^orden(?:\s+de\s+mtto)?\s*:\s*/i, "").trim() : "";
+    }
+
+    const OM_PENDIENTES_STORAGE_KEY = "servmtto_om_pendientes_v1";
+
+    function obtenerOrdenUltimoMtto(eq) {
+      if (!eq) return "";
+      const codeLow = String(eq.codigo || "").trim().toLowerCase();
+      const fechaUlt = formatearFechaCorta(eq.fechaUltimoMtto);
+
+      // 1) Buscar en el historial (servicios) el último registro de este equipo
+      const srvsEq = (state.servicios || []).filter(s =>
+        String(s.codigo || "").trim().toLowerCase() === codeLow
+      );
+      if (fechaUlt) {
+        const matchFecha = srvsEq.slice().reverse().find(s =>
+          formatearFechaCorta(s.fechaServicio) === fechaUlt && extraerOrdenMtto(s.observaciones)
+        );
+        if (matchFecha) return extraerOrdenMtto(matchFecha.observaciones);
+      }
+      // 2) Respaldo: extraer de eq.observaciones
+      return extraerOrdenMtto(eq.observaciones);
+    }
+    
+    function cargarMapaOmPendientesLocal() {
+      try {
+        return JSON.parse(localStorage.getItem(OM_PENDIENTES_STORAGE_KEY) || "{}") || {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function guardarMapaOmPendientesLocal(mapa) {
+      try {
+        localStorage.setItem(OM_PENDIENTES_STORAGE_KEY, JSON.stringify(mapa || {}));
+      } catch (_) {}
+    }
+
+    function obtenerOmPendienteEquipo(eq) {
+      if (!eq) return "";
+      const directo = String(eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || "").trim();
+      if (directo) return directo;
+      const codeKey = String(eq.codigo || "").trim().toUpperCase();
+      const localMap = cargarMapaOmPendientesLocal();
+      return String(localMap[codeKey] || "").trim();
+    }
+
+    function obtenerOrdenesUnicas() {
+      const mapa = {};
+      // 1) Órdenes ejecutadas en historial
+      (state.servicios || []).forEach(s => {
+        const motivo = String(s.motivoOSrvicio || "").toLowerCase();
+        if (!motivo.includes("preventivo") && !motivo.includes("correctivo")) return;
+        const orden = extraerOrdenMtto(s.observaciones);
+        if (!orden) return;
+        const eqCode = String(s.codigo || "").trim().toLowerCase();
+        if (!eqCode) return;
+        if (!mapa[orden]) mapa[orden] = { equipos: new Set(), pendientes: 0, ejecutados: 0 };
+        mapa[orden].equipos.add(eqCode);
+      });
+      // 2) Órdenes asignadas pendientes por ejecutar (ficha técnica / cola)
+      (state.equipos || []).forEach(eq => {
+        const omPend = obtenerOmPendienteEquipo(eq);
+        if (!omPend) return;
+        const eqCode = String(eq.codigo || "").trim().toLowerCase();
+        if (!eqCode) return;
+        if (!mapa[omPend]) mapa[omPend] = { equipos: new Set(), pendientes: 0, ejecutados: 0 };
+        mapa[omPend].equipos.add(eqCode);
+        mapa[omPend].pendientes += 1;
+      });
+      return Object.keys(mapa)
+        .sort((a, b) => a.localeCompare(b, "es", { numeric: true, sensitivity: "base" }))
+        .map(orden => ({
+          orden,
+          count: mapa[orden].equipos.size,
+          pendientes: mapa[orden].pendientes
+        }));
+    }
+
+    function equipoTieneOrdenMtto(codigo, ordenObjetivo) {
+      if (!ordenObjetivo) return true;
+      const codeLow = String(codigo || "").trim().toLowerCase();
+      const ordLow = String(ordenObjetivo || "").trim().toLowerCase();
+      const eq = (state.equipos || []).find(e => String(e.codigo || "").trim().toLowerCase() === codeLow);
+      const tienePendiente = Boolean(eq && obtenerOmPendienteEquipo(eq).toLowerCase() === ordLow);
+      if (state.soloPendientesOrdenMtto) return tienePendiente;
+      if (tienePendiente) return true;
+      return (state.servicios || []).some(s => {
+        const motivo = String(s.motivoOSrvicio || "").toLowerCase();
+        if (!motivo.includes("preventivo") && !motivo.includes("correctivo")) return false;
+        if (String(s.codigo || "").trim().toLowerCase() !== codeLow) return false;
+        return extraerOrdenMtto(s.observaciones).toLowerCase() === ordLow;
+      });
+    }
+
+    async function guardarOmPendienteEquipo() {
+      const code = state._detalleEquipoCodigoActual;
+      const eq = buscarEquipoExacto(encodeURIComponent(code || ""));
+      if (!eq) return;
+      const omInput = document.getElementById("detEqOmPendiente");
+      const nuevaOm = (omInput?.value || "").trim().toUpperCase();
+      const codeKey = String(eq.codigo || "").trim().toUpperCase();
+
+      const localMap = cargarMapaOmPendientesLocal();
+      if (nuevaOm) localMap[codeKey] = nuevaOm;
+      else delete localMap[codeKey];
+      guardarMapaOmPendientesLocal(localMap);
+      eq.ordenMttoPendiente = nuevaOm;
+
+      const btn = document.getElementById("btnGuardarOmPendiente");
+      if (btn) { btn.disabled = true; btn.textContent = "Guardando..."; }
+      let sincronizadoSheets = false;
+      try {
+        const res = await apiWrite({
+          action: "asignarOrdenMttoPendiente",
+          codigo: eq.codigo,
+          ordenMttoPendiente: nuevaOm
+        });
+        sincronizadoSheets = Boolean(res && res.ok);
+      } catch (_) {
+        sincronizadoSheets = false;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Asignar OM"; }
+      }
+
+      if (sincronizadoSheets) {
+        const localMapSync = cargarMapaOmPendientesLocal();
+        if (!nuevaOm) {
+          delete localMapSync[codeKey];
+          guardarMapaOmPendientesLocal(localMapSync);
+        }
+        await cargarDatos(false);
+        cerrarModal("modalDetalleEquipo");
+        toast(nuevaOm ? `OM ${nuevaOm} guardada en Sheets para ${eq.codigo}` : `OM pendiente removida en Sheets de ${eq.codigo}`);
+      } else {
+        actualizarContadores();
+        renderEquipos();
+        cerrarModal("modalDetalleEquipo");
+        toast("Guardado solo en este dispositivo: actualiza tu Google Apps Script para sincronizar OM pendientes.");
+      }
+    }
+
+    function renderVistaOrdenes() {
+      const cont = document.getElementById("vistaOrdenesList");
+      if (!cont) return;
+      const ordenes = obtenerOrdenesUnicas();
+      const active = state.filtroOrdenMtto ? "active" : "";
+      const etiqueta = state.filtroOrdenMtto ? `OM: ${state.filtroOrdenMtto}` : "Orden de Mtto";
+      cont.innerHTML = `
+        <div class="vista-sep"></div>
+        <button type="button" class="vista-item ${active}" onclick="abrirModalBuscarOrdenMtto()">
+          <span>🔍 ${etiqueta}</span><span class="vista-badge">${ordenes.length}</span>
+        </button>
+      `;
+    }
+
+    function abrirModalBuscarOrdenMtto() {
+      cerrarVistaMenu();
+      const input = document.getElementById("buscarOrdenMttoInput");
+      if (input) {
+        input.value = state.filtroOrdenMtto || "";
+        setTimeout(() => input.focus(), 60);
+      }
+      actualizarBotonSoloPendientesOm();
+      renderListaOrdenesMtto();
+      abrirModal("modalBuscarOrdenMtto");
+    }
+
+    function actualizarBotonSoloPendientesOm() {
+      const btn = document.getElementById("btnSoloPendientesOm");
+      if (!btn) return;
+      const activo = Boolean(state.soloPendientesOrdenMtto);
+      btn.classList.toggle("btn-primary", activo);
+      btn.classList.toggle("btn-secondary", !activo);
+      btn.style.color = activo ? "#052E16" : "";
+    }
+
+    function toggleSoloPendientesOrdenMtto() {
+      state.soloPendientesOrdenMtto = !state.soloPendientesOrdenMtto;
+      actualizarBotonSoloPendientesOm();
+      renderListaOrdenesMtto();
+      if (state.filtroOrdenMtto) {
+        actualizarChipVistaActiva();
+        renderEquipos();
+      }
+    }
+
+    function renderListaOrdenesMtto() {
+      const cont = document.getElementById("listaOrdenesMttoResultados");
+      if (!cont) return;
+      const q = (document.getElementById("buscarOrdenMttoInput")?.value || "").trim().toLowerCase();
+      const ordenes = obtenerOrdenesUnicas().filter(o => {
+        if (state.soloPendientesOrdenMtto && !(o.pendientes > 0)) return false;
+        return !q || o.orden.toLowerCase().includes(q);
+      });
+      if (!ordenes.length) {
+        cont.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:12px;text-align:center;">No se encontraron órdenes de mtto${q ? ` para "${q}"` : ""}.</div>`;
+        return;
+      }
+      cont.innerHTML = ordenes.map(o => {
+        const active = state.filtroOrdenMtto === o.orden ? "active" : "";
+        const ordEsc = encodeURIComponent(o.orden);
+        return `<button type="button" class="vista-item ${active}" style="background:var(--surface-2);border:1px solid var(--border);margin-bottom:6px;" onclick="aplicarOrdenMttoDesdeModal('${ordEsc}')">
+          <span>OM: ${o.orden}</span><span class="vista-badge">${o.pendientes ? `${o.pendientes} pend / ` : ""}${o.count} eq</span>
+        </button>`;
+      }).join("");
+    }
+
+    function aplicarOrdenMttoDesdeModal(ordEnc) {
+      cerrarModal("modalBuscarOrdenMtto");
+      seleccionarFiltroOrden(ordEnc);
+    }
+
+    function aplicarOrdenMttoManual() {
+      const raw = (document.getElementById("buscarOrdenMttoInput")?.value || "").trim();
+      if (!raw) {
+        cerrarModal("modalBuscarOrdenMtto");
+        limpiarFiltroFecha();
+        return;
+      }
+      const ordenes = obtenerOrdenesUnicas();
+      const match = ordenes.find(o => o.orden.toLowerCase() === raw.toLowerCase()) || ordenes.find(o => o.orden.toLowerCase().includes(raw.toLowerCase()));
+      cerrarModal("modalBuscarOrdenMtto");
+      seleccionarFiltroOrden(encodeURIComponent(match ? match.orden : raw));
+    }
+
+    function seleccionarFiltroOrden(ordEnc) {
+      const orden = decodeURIComponent(ordEnc);
+      state.filtroFechaProx = "";
+      state.filtroStatus = "TODOS";
+      state.filtroOrdenMtto = orden;
+      document.getElementById("activeDateBar")?.classList.add("hidden");
+      document.querySelectorAll("#vistaMenu .vista-item").forEach(item => {
+        item.classList.remove("active");
+      });
+      renderVistaOrdenes();
+      actualizarChipVistaActiva();
+      cerrarVistaMenu();
+      renderEquipos();
+    }
+
     async function cargarDatos(notificar = false) {
       const statusEl = document.getElementById("syncLoginStatus");
       if (statusEl) statusEl.textContent = "Sincronizando...";
       try {
         const data = await apiGet();
         if (!data || !data.ok) throw new Error((data && data.error) || "Error de respuesta");
-        state.equipos = (data.equipos || []).map(eq => ({
-          ...eq, fechaAdquisicion: formatearFechaCorta(eq.fechaAdquisicion),
-          fechaUltimoMtto: formatearFechaCorta(eq.fechaUltimoMtto), fechaProximaActividad: formatearFechaCorta(eq.fechaProximaActividad)
-        }));
+        const localOmMap = cargarMapaOmPendientesLocal();
+        state.equipos = (data.equipos || []).map(eq => {
+          const codeKey = String(eq.codigo || "").trim().toUpperCase();
+          const omBackend = String(eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || eq.observaciones || "").trim();
+          const omExtraida = /^orden\s*(?:de\s*mtto)?\s*pendiente\s*:/i.test(omBackend)
+            ? omBackend.replace(/^orden\s*(?:de\s*mtto)?\s*pendiente\s*:\s*/i, "").trim()
+            : (eq.ordenMttoPendiente || eq.omPendiente || eq.orden_mtto_pendiente || "");
+          const omFinal = String(omExtraida || localOmMap[codeKey] || "").trim().toUpperCase();
+          return {
+            ...eq,
+            ordenMttoPendiente: omFinal,
+            fechaAdquisicion: formatearFechaCorta(eq.fechaAdquisicion),
+            fechaUltimoMtto: formatearFechaCorta(eq.fechaUltimoMtto),
+            fechaProximaActividad: formatearFechaCorta(eq.fechaProximaActividad)
+          };
+        });
         state.servicios = (data.servicios || []).map(s => ({
           ...s, fechaServicio: formatearFechaCorta(s.fechaServicio), fechaProximaActividad: formatearFechaCorta(s.fechaProximaActividad)
         }));
@@ -985,6 +1286,7 @@
       document.getElementById("cntFalla").textContent = state.equipos.filter(e => e.status === "PRESENTA_FALLA").length;
       document.getElementById("cntDes").textContent = state.equipos.filter(e => e.status === "DESINCORPORADO").length;
       document.getElementById("cntProx").textContent = state.equipos.filter(e => Boolean(formatearFechaCorta(e.fechaProximaActividad))).length;
+    renderVistaOrdenes();
     actualizarChipVistaActiva();
     }
 
@@ -998,13 +1300,20 @@
       const filtrados = state.equipos.filter(eq => {
         const st = eq.status || "OPERATIVO";
         const fechaProx = formatearFechaCorta(eq.fechaProximaActividad);
-        if (state.filtroFechaProx) {
+        if (state.filtroOrdenMtto) {
+          if (!equipoTieneOrdenMtto(eq.codigo, state.filtroOrdenMtto)) return false;
+        } else if (state.filtroFechaProx) {
           if (fechaProx !== state.filtroFechaProx) return false;
         } else if (state.filtroStatus !== "TODOS" && st !== state.filtroStatus) {
           return false;
         }
         if (!q) return true;
-        return [eq.codigo, eq.equipo, eq.id, eq.ubicacion, eq.caracteristicas, fechaProx].some(v => String(v || "").toLowerCase().includes(q));
+        const ordenesEq = (state.servicios || [])
+          .filter(s => String(s.codigo || "").trim().toLowerCase() === String(eq.codigo || "").trim().toLowerCase())
+          .map(s => extraerOrdenMtto(s.observaciones))
+          .filter(Boolean)
+          .join(" ");
+        return [eq.codigo, eq.equipo, eq.id, eq.ubicacion, eq.caracteristicas, fechaProx, ordenesEq].some(v => String(v || "").toLowerCase().includes(q));
       });
       const grid = document.getElementById("equiposGrid");
       if (!filtrados.length) { grid.innerHTML = `<div style="color:var(--muted);padding:24px;text-align:center;grid-column:1/-1;">No hay equipos.</div>`; return; }
@@ -1018,8 +1327,14 @@
           <div class="card clickable" onclick="abrirDetalleEquipo('${codeEsc}')">
             <div class="card-head"><div class="eq-title-line">${eq.codigo} • ${eq.equipo}</div><span class="badge ${badgeClass}">${badgeText}</span></div>
             ${eq.caracteristicas ? `<div class="eq-desc">${String(eq.caracteristicas).replace(/\s*\n+\s*/g, " • ")}</div>` : ""}
-            <div class="eq-bottom-meta"><span>Ubicación: <strong>${eq.ubicacion || "Sin ubicación"}</strong></span>${eq.fechaProximaActividad ? `<span class="eq-next-date">Próx: ${eq.fechaProximaActividad}</span>` : ""}</div>
-            <div class="eq-last-mtto"><strong>Último mtto:</strong> ${eq.fechaUltimoMtto || "Sin registro"}${eq.motivoUltimoServicio ? ` (${eq.motivoUltimoServicio})` : ""}</div>
+            <div class="eq-bottom-meta">
+              <span>Ubicación: <strong>${eq.ubicacion || "Sin ubicación"}</strong></span>
+              <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                ${obtenerOmPendienteEquipo(eq) ? `<span class="badge" style="background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(245,158,11,0.45);">Pendiente OM: ${obtenerOmPendienteEquipo(eq)}</span>` : ""}
+                ${eq.fechaProximaActividad ? `<span class="eq-next-date">Próx: ${eq.fechaProximaActividad}</span>` : ""}
+              </span>
+            </div>
+            <div class="eq-last-mtto"><strong>Último mtto:</strong> ${eq.fechaUltimoMtto || "Sin registro"}${eq.motivoUltimoServicio ? ` (${eq.motivoUltimoServicio})` : ""}${obtenerOrdenUltimoMtto(eq) ? ` <strong style="color:var(--accent);margin-left:6px;">${obtenerOrdenUltimoMtto(eq)}</strong>` : ""}</div>
             <div class="card-footer-dots" onclick="event.stopPropagation()">
               <div class="card-menu-wrap">
                 <button type="button" class="btn-dots" onclick="toggleMenuTarjeta(event, '${menuId}')">⋮</button>
@@ -1058,8 +1373,16 @@
       document.getElementById("detEqCarac").value = eq.caracteristicas || "";
       document.getElementById("detEqFechaAdq").value = eq.fechaAdquisicion || "";
       document.getElementById("detEqUbicacion").value = eq.ubicacion || "";
+      state._detalleEquipoCodigoActual = eq.codigo;
       document.getElementById("detEqUltimoMtto").value = eq.fechaUltimoMtto || "Sin registro";
+      const elOmUlt = document.getElementById("detEqUltimoMttoOm");
+if (elOmUlt) {
+  const omUlt = obtenerOrdenUltimoMtto(eq);
+  elOmUlt.textContent = omUlt ? `OM asignada: ${omUlt}` : "";
+}
       document.getElementById("detEqProxima").value = eq.fechaProximaActividad || "No programado";
+      const omPendEl = document.getElementById("detEqOmPendiente");
+      if (omPendEl) omPendEl.value = obtenerOmPendienteEquipo(eq);
       document.getElementById("btnDetEqHistorial").onclick = () => { cerrarModal("modalDetalleEquipo"); verHistorial(codeEsc); };
       document.getElementById("btnDetEqReporte").onclick = () => { cerrarModal("modalDetalleEquipo"); abrirSelectorMotivo(codeEsc); };
       document.getElementById("btnDetEqRepuestos").onclick = () => { cerrarModal("modalDetalleEquipo"); abrirModalRepuestos(codeEsc); };
@@ -1081,6 +1404,7 @@
       lista.innerHTML = regs.length ? regs.map((r, i) => `
         <div class="history-item" onclick="abrirDetalleHistorial(${i})">
           <div class="history-top"><strong>${r.motivoOSrvicio || "Servicio"}</strong><span style="color:var(--accent);font-size:12px;font-weight:700;">${r.fechaServicio || ""}</span></div>
+          ${extraerOrdenMtto(r.observaciones) ? `<div style="font-size:12.5px;color:var(--accent);font-weight:700;margin-bottom:4px;overflow-wrap:anywhere;">OM: ${extraerOrdenMtto(r.observaciones)}</div>` : ""}
           <div style="font-size:13px;">Descripción: ${r.descripcion || r.observaciones || "Sin descripción"}</div>
           <div style="font-size:12.5px;color:var(--muted);">Reportado por: ${resolverNombreUsuario(r.usuario)}</div>
         </div>`).join("") : `<div style="color:var(--muted);padding:16px;text-align:center;">Sin registros.</div>`;
@@ -1119,9 +1443,10 @@
       _registroHistorialSeleccionado = r;
       const esAdmin = state.usuarioActual && String(state.usuarioActual.rol || "").toUpperCase() === "ADMIN";
       const motivo = r.motivoOSrvicio || "Servicio", esFalla = motivo.toLowerCase().includes("falla");
-      let repuestosTxt = "Sin repuestos"; const obsExtra = [];
+      let repuestosTxt = "Sin repuestos", ordenTxt = ""; const obsExtra = [];
       String(r.observaciones || "").split("|").map(p => p.trim()).filter(Boolean).forEach(p => {
-        if (/^repuestos:/i.test(p)) repuestosTxt = p.replace(/^repuestos:\s*/i, "").trim() || "Sin repuestos";
+        if (/^orden(?:\s+de\s+mtto)?\s*:/i.test(p)) ordenTxt = p.replace(/^orden(?:\s+de\s+mtto)?\s*:\s*/i, "").trim();
+        else if (/^repuestos:/i.test(p)) repuestosTxt = p.replace(/^repuestos:\s*/i, "").trim() || "Sin repuestos";
         else if (!/^trabajo:/i.test(p)) obsExtra.push(p);
       });
       document.getElementById("detHistVistaLectura").classList.remove("hidden");
@@ -1131,6 +1456,8 @@
       document.getElementById("detHistSubtitulo").textContent = `${motivo} • ${r.fechaServicio || ""}`;
       document.getElementById("detHistDesc").textContent = r.descripcion || r.observaciones || "Sin descripción";
       document.getElementById("detHistUsuario").textContent = resolverNombreUsuario(r.usuario);
+      document.getElementById("detHistGrupoOrden").classList.toggle("hidden", !ordenTxt);
+      document.getElementById("detHistOrden").textContent = ordenTxt || "—";
       document.getElementById("detHistGrupoRepuestos").classList.toggle("hidden", esFalla);
       document.getElementById("detHistGrupoObservaciones").classList.toggle("hidden", esFalla);
       document.getElementById("detHistGrupoProximo").classList.toggle("hidden", esFalla || !r.fechaProximaActividad);
@@ -1171,12 +1498,16 @@
     function activarEdicionHistorial() {
       const r = _registroHistorialSeleccionado; if (!r) return;
       const motivo = r.motivoOSrvicio || "Servicio", esFalla = motivo.toLowerCase().includes("falla"), esDesinc = motivo === "Desincorporación";
-      let repuestosTxt = ""; const obsExtra = [];
+      const esMttoPrevCorr = motivo.toLowerCase().includes("preventivo") || motivo.toLowerCase().includes("correctivo");
+      let repuestosTxt = "", ordenTxt = ""; const obsExtra = [];
       String(r.observaciones || "").split("|").map(p => p.trim()).filter(Boolean).forEach(p => {
-        if (/^repuestos:/i.test(p)) repuestosTxt = p.replace(/^repuestos:\s*/i, "").trim();
+        if (/^orden(?:\s+de\s+mtto)?\s*:/i.test(p)) ordenTxt = p.replace(/^orden(?:\s+de\s+mtto)?\s*:\s*/i, "").trim();
+        else if (/^repuestos:/i.test(p)) repuestosTxt = p.replace(/^repuestos:\s*/i, "").trim();
         else if (!/^trabajo:/i.test(p)) obsExtra.push(p);
       });
       document.getElementById("editHistFecha").value = formatearFechaCorta(r.fechaServicio);
+      document.getElementById("editHistOrden").value = ordenTxt;
+      document.getElementById("editHistGrupoOrden").classList.toggle("hidden", !esMttoPrevCorr);
       document.getElementById("editHistDesc").value = r.descripcion || "";
       document.getElementById("editHistRepuestos").value = repuestosTxt;
       document.getElementById("editHistObservaciones").value = obsExtra.join(" • ");
@@ -1209,7 +1540,8 @@
       const obsAdicional = document.getElementById("editHistObservaciones").value.trim();
       const fechaProximaActividad = esFalla ? "" : formatearFechaCorta(document.getElementById("editHistProximo").value.trim());
       const prioridad = esFalla ? document.getElementById("editHistPrioridad").value : "";
-      const observaciones = esFalla ? "" : [descripcion ? `Trabajo: ${descripcion}` : "", repuestos ? `Repuestos: ${repuestos}` : "", obsAdicional].filter(Boolean).join(" | ");
+      const ordenMtto = (motivo.toLowerCase().includes("preventivo") || motivo.toLowerCase().includes("correctivo")) ? document.getElementById("editHistOrden").value.trim() : "";
+      const observaciones = esFalla ? "" : [ordenMtto ? `Orden: ${ordenMtto}` : "", descripcion ? `Trabajo: ${descripcion}` : "", repuestos ? `Repuestos: ${repuestos}` : "", obsAdicional].filter(Boolean).join(" | ");
 
       const esDesinc = motivo === "Desincorporación";
       const equipoSincronizado = {
@@ -1277,12 +1609,15 @@
       document.getElementById("srvModalTitulo").textContent = motivo;
       document.getElementById("srvFecha").value = hoyFormateado();
       document.getElementById("srvDescFalla").value = ""; document.getElementById("srvTrabajo").value = "";
+      document.getElementById("srvOrdenMtto").value = "";
       document.getElementById("srvRepuestos").value = ""; document.getElementById("srvObs").value = "";
       document.getElementById("srvFrecuencia").value = "90"; _fotosSrvPreparadas = [];
       document.getElementById("srvFotosInput").value = ""; document.getElementById("srvFotosPreview").innerHTML = "";
       setPrioridad("Media");
       document.getElementById("bloqueFalla").classList.toggle("hidden", !esFalla);
       document.getElementById("bloqueMtto").classList.toggle("hidden", esFalla);
+      const esMttoPrevCorr = motivo.toLowerCase().includes("preventivo") || motivo.toLowerCase().includes("correctivo");
+      document.getElementById("bloqueOrdenMtto").classList.toggle("hidden", !esMttoPrevCorr);
       document.getElementById("bloqueFrecuencia").classList.toggle("hidden", motivo === "Desincorporación");
       if (equipoPre) seleccionarEquipoEnFormulario(equipoPre); else limpiarSeleccionEquipo();
       abrirModal("modalServicio");
@@ -1331,12 +1666,20 @@
         servicio = { idServicio: "SRV-" + Date.now(), codigo: eq.codigo, equipo: eq.equipo, motivoOSrvicio: state.motivoActual, fechaServicio: fecha, usuario: usuarioNombre, prioridad: state.prioridadActual, descripcion: desc };
       } else {
         const trabajo = document.getElementById("srvTrabajo").value.trim();
+        const ordenMtto = (state.motivoActual.toLowerCase().includes("preventivo") || state.motivoActual.toLowerCase().includes("correctivo")) ? document.getElementById("srvOrdenMtto").value.trim() : "";
         const repuestos = document.getElementById("srvRepuestos").value.trim();
         const obsExtra = document.getElementById("srvObs").value.trim();
         const esDesinc = state.motivoActual === "Desincorporación";
         const fechaProx = esDesinc ? "" : sumarDias(fecha, document.getElementById("srvFrecuencia").value || 90);
-        const obsConsolidadas = [trabajo ? `Trabajo: ${trabajo}` : "", repuestos ? `Repuestos: ${repuestos}` : "", obsExtra].filter(Boolean).join(" | ");
-        equipoActualizado = { ...eq, status: esDesinc ? "DESINCORPORADO" : "OPERATIVO", ubicacion, fechaUltimoMtto: fecha, motivoUltimoServicio: state.motivoActual, proximaActividad: esDesinc ? "" : "Mantenimiento preventivo", fechaProximaActividad: fechaProx, observaciones: obsConsolidadas || eq.observaciones || "" };
+        const obsConsolidadas = [ordenMtto ? `Orden: ${ordenMtto}` : "", trabajo ? `Trabajo: ${trabajo}` : "", repuestos ? `Repuestos: ${repuestos}` : "", obsExtra].filter(Boolean).join(" | ");
+        const omPendActual = obtenerOmPendienteEquipo(eq);
+        const limpiarOmPend = Boolean(ordenMtto && omPendActual && ordenMtto.toLowerCase() === omPendActual.toLowerCase());
+        if (limpiarOmPend) {
+          const localMap = cargarMapaOmPendientesLocal();
+          delete localMap[String(eq.codigo || "").trim().toUpperCase()];
+          guardarMapaOmPendientesLocal(localMap);
+        }
+        equipoActualizado = { ...eq, ordenMttoPendiente: limpiarOmPend ? "" : omPendActual, status: esDesinc ? "DESINCORPORADO" : "OPERATIVO", ubicacion, fechaUltimoMtto: fecha, motivoUltimoServicio: state.motivoActual, proximaActividad: esDesinc ? "" : "Mantenimiento preventivo", fechaProximaActividad: fechaProx, observaciones: obsConsolidadas || eq.observaciones || "" };
         servicio = { idServicio: "SRV-" + Date.now(), codigo: eq.codigo, equipo: eq.equipo, motivoOSrvicio: state.motivoActual, fechaServicio: fecha, proximaActividad: esDesinc ? "" : "Mantenimiento preventivo", fechaProximaActividad: fechaProx, observaciones: obsConsolidadas, usuario: usuarioNombre, descripcion: trabajo };
       }
       try {
@@ -1716,6 +2059,8 @@ function abrirModalUsuarios() {
 
     function seleccionarFechaAlmanaque(key) {
       state.filtroFechaProx = key;
+      state.filtroOrdenMtto = "";
+      state.soloPendientesOrdenMtto = false;
       state.filtroStatus = "TODOS";
       document.getElementById("activeDateLabel").textContent = `Próx Mtto: ${key}`;
       document.getElementById("activeDateBar").classList.remove("hidden");
@@ -1733,6 +2078,7 @@ function abrirModalUsuarios() {
 
     function limpiarFiltroFecha() {
       state.filtroFechaProx = "";
+      state.filtroOrdenMtto = "";
       state.filtroStatus = "TODOS";
       document.getElementById("activeDateBar").classList.add("hidden");
       actualizarChipVistaActiva();
@@ -1775,6 +2121,7 @@ function abrirModalUsuarios() {
 
     function seleccionarVistaFiltro(filtro, el) {
       state.filtroFechaProx = "";
+      state.filtroOrdenMtto = "";
       document.getElementById("activeDateBar")?.classList.add("hidden");
       setFiltro(filtro, document.getElementById("chipVistaActiva") || el);
 
@@ -1791,6 +2138,12 @@ function abrirModalUsuarios() {
     function actualizarChipVistaActiva() {
       const chip = document.getElementById("chipVistaActiva");
       if (!chip) return;
+
+      if (state.filtroOrdenMtto) {
+        const cant = (state.equipos || []).filter(e => equipoTieneOrdenMtto(e.codigo, state.filtroOrdenMtto)).length;
+        chip.textContent = `OM: ${state.filtroOrdenMtto} (${cant}${state.soloPendientesOrdenMtto ? " pend" : ""})`;
+        return;
+      }
 
       if (state.filtroFechaProx) {
         const cant = (state.equipos || []).filter(e => formatearFechaCorta(e.fechaProximaActividad) === state.filtroFechaProx).length;
