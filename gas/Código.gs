@@ -5,6 +5,18 @@ function obtenerSpreadsheet_() {
   return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
 }
 
+function sanitizarValorOm_(valor, tz) {
+  if (valor === null || valor === undefined) return "";
+  if (valor instanceof Date) {
+    // Si Sheets ya convirtió un código como NOV26 a Date, lo descartamos para evitar "THU NOV 26 2026..."
+    return "";
+  }
+  const s = String(valor).trim();
+  if (!s) return "";
+  if (/\bGMT[+-]\d{4}\b|\bUTC\b|\b00:00:00\b/i.test(s)) return "";
+  return s.toUpperCase();
+}
+
 function validarAutorizacion_(ss, data, soloAdmin) {
   const usuario = String((data && data.authUsuario) || "").trim().toLowerCase();
   const pin = String((data && data.authPin) || "").trim();
@@ -35,11 +47,23 @@ function doGet(e) {
     }
 
     const ss = obtenerSpreadsheet_();
+    const tz = ss.getSpreadsheetTimeZone() || "America/Caracas";
     const equipos = leerHojaComoObjetos_(ss, "Equipos");
     const servicios = leerHojaComoObjetos_(ss, "Servicios");
     const usuarios = leerHojaComoObjetos_(ss, "Usuarios");
     const partesCatalogo = leerHojaComoObjetos_(ss, "Partes_Catalogo");
     const equipoPartes = leerHojaComoObjetos_(ss, "Equipo_Partes");
+
+    const equiposNorm = equipos.map(function(eq) {
+      const rawOm = eq.ordenMttoPendiente !== undefined
+        ? eq.ordenMttoPendiente
+        : (eq.omPendiente !== undefined ? eq.omPendiente : eq.orden_mtto_pendiente);
+      const omPend = sanitizarValorOm_(rawOm, tz);
+      return Object.assign({}, eq, {
+        orden_mtto_pendiente: omPend,
+        ordenMttoPendiente: omPend
+      });
+    });
 
     const serviciosNorm = servicios.map(function(s) {
       const fotosRaw = s.fotos_urls || s.fotosUrls || s.fotos || "";
@@ -70,7 +94,7 @@ function doGet(e) {
 
     return ContentService.createTextOutput(JSON.stringify({
       ok: true,
-      equipos: equipos,
+      equipos: equiposNorm,
       servicios: serviciosNorm,
       usuarios: usuarios,
       partesCatalogo: partesCatalogoNorm,
@@ -103,7 +127,8 @@ function procesarAccionPost(data) {
   ];
   const accionesAuth = accionesAdmin.concat([
     "guardarServicio", "asignarRepuestoEquipo", "editarRepuestoEquipo",
-    "eliminarRepuestoEquipo", "enviarResumenHistorialCorreo", "adjuntarFotosServicio"
+    "eliminarRepuestoEquipo", "enviarResumenHistorialCorreo", "adjuntarFotosServicio",
+    "asignarOrdenMttoPendiente"
   ]);
 
   if (accionesAuth.indexOf(action) !== -1) {
@@ -123,7 +148,53 @@ function procesarAccionPost(data) {
   if (action === "eliminarRepuestoEquipo") return manejarEliminarRepuestoEquipo(ss, data);
   if (action === "enviarResumenHistorialCorreo") return manejarEnviarResumenHistorialCorreo(ss, data);
   if (action === "adjuntarFotosServicio") return manejarAdjuntarFotosServicio(ss, data);
+  if (action === "asignarOrdenMttoPendiente") return manejarAsignarOrdenMttoPendiente_(ss, data);
   return { ok: false, error: "Acción no reconocida: " + action };
+}
+
+function manejarAsignarOrdenMttoPendiente_(ss, data) {
+  const hoja = ss.getSheetByName("Equipos");
+  if (!hoja) return { ok: false, error: "No existe la hoja Equipos" };
+  const values = hoja.getDataRange().getValues();
+  if (values.length < 2) return { ok: false, error: "La hoja Equipos no tiene filas" };
+
+  const headers = values[0].map(function(h) { return String(h || "").trim(); });
+  const colCodigo = headers.indexOf("codigo");
+  let colOmPend = headers.indexOf("orden_mtto_pendiente");
+  if (colOmPend === -1) colOmPend = headers.indexOf("ordenMttoPendiente");
+  if (colOmPend === -1) colOmPend = headers.indexOf("omPendiente");
+
+  if (colCodigo === -1) {
+    return { ok: false, error: "Falta columna codigo en Equipos" };
+  }
+  if (colOmPend === -1) {
+    colOmPend = headers.length;
+    hoja.getRange(1, colOmPend + 1).setValue("orden_mtto_pendiente");
+    hoja.getRange(2, colOmPend + 1, Math.max(hoja.getMaxRows() - 1, 1), 1).setNumberFormat("@");
+  }
+
+  const codigoBuscado = String((data && data.codigo) || "").trim().toLowerCase();
+  const nuevaOm = sanitizarValorOm_((data && data.ordenMttoPendiente) || "");
+  if (!codigoBuscado) return { ok: false, error: "Falta el código del equipo" };
+
+  for (let r = 1; r < values.length; r++) {
+    if (String(values[r][colCodigo] || "").trim().toLowerCase() === codigoBuscado) {
+      const cell = hoja.getRange(r + 1, colOmPend + 1);
+      cell.setNumberFormat("@");
+      if (nuevaOm) {
+        cell.setValue(nuevaOm);
+      } else {
+        cell.clearContent();
+      }
+      return {
+        ok: true,
+        codigo: data.codigo,
+        ordenMttoPendiente: nuevaOm,
+        message: nuevaOm ? ("OM " + nuevaOm + " asignada a " + data.codigo) : ("OM pendiente removida de " + data.codigo)
+      };
+    }
+  }
+  return { ok: false, error: "Equipo no encontrado" };
 }
 
 function manejarGuardarServicio(ss, data) {
@@ -233,7 +304,25 @@ function actualizarEquipoEnHoja_(ss, eq) {
       for (let c = 0; c < headers.length; c++) {
         const h = headers[c];
         if (h !== "codigo" && Object.prototype.hasOwnProperty.call(eq, h)) {
-          hoja.getRange(r + 1, c + 1).setValue(eq[h]);
+          const cell = hoja.getRange(r + 1, c + 1);
+          if (h === "orden_mtto_pendiente" || h === "ordenMttoPendiente" || h === "omPendiente") {
+            const omLimpia = sanitizarValorOm_(eq[h]);
+            cell.setNumberFormat("@");
+            if (omLimpia) cell.setValue(omLimpia);
+            else cell.clearContent();
+          } else {
+            cell.setValue(eq[h]);
+          }
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(eq, "ordenMttoPendiente")) {
+        const idxOm = headers.indexOf("orden_mtto_pendiente");
+        if (idxOm !== -1) {
+          const omLimpia = sanitizarValorOm_(eq.ordenMttoPendiente);
+          const cellOm = hoja.getRange(r + 1, idxOm + 1);
+          cellOm.setNumberFormat("@");
+          if (omLimpia) cellOm.setValue(omLimpia);
+          else cellOm.clearContent();
         }
       }
       break;
@@ -490,7 +579,7 @@ function obtenerOCrearHoja_(ss, nombre, headers) {
  */
 function enviarAlertasMantenimientoManana() {
   const ss = obtenerSpreadsheet_();
-  const sheetEquipos = ss.getSheetByName("Equipos"); // Ajusta el nombre si tu hoja se llama distinto
+  const sheetEquipos = ss.getSheetByName("Equipos");
   const sheetUsuarios = ss.getSheetByName("Usuarios");
   if (!sheetEquipos || !sheetUsuarios) return;
 
@@ -500,7 +589,6 @@ function enviarAlertasMantenimientoManana() {
   const manana = new Date(hoy.getTime() + 24 * 60 * 60 * 1000);
   const mananaStr = Utilities.formatDate(manana, tz, "yyyy-MM-dd");
 
-  // 1. Buscar correos de usuarios activos (ajusta nombres de columna si varían)
   const usrData = sheetUsuarios.getDataRange().getValues();
   const usrHeaders = usrData[0].map(h => String(h || "").trim().toLowerCase());
   const idxCorreo = usrHeaders.indexOf("correo");
@@ -516,7 +604,6 @@ function enviarAlertasMantenimientoManana() {
   }
   if (!destinatarios.length) return;
 
-  // 2. Buscar equipos con próximo mantenimiento = mañana
   const eqData = sheetEquipos.getDataRange().getValues();
   const eqHeaders = eqData[0].map(h => String(h || "").trim().toLowerCase());
   const idxCodigo = eqHeaders.findIndex(h => h.includes("codigo"));
@@ -540,7 +627,6 @@ function enviarAlertasMantenimientoManana() {
       fechaStr = Utilities.formatDate(rawFecha, tz, "yyyy-MM-dd");
     } else {
       const s = String(rawFecha).trim();
-      // Soporta DD-MM-YYYY o YYYY-MM-DD
       if (/^\d{2}[-/]\d{2}[-/]\d{4}$/.test(s)) {
         const [d, m, y] = s.split(/[-/]/);
         fechaStr = `${y}-${m}-${d}`;
@@ -557,12 +643,11 @@ function enviarAlertasMantenimientoManana() {
       });
     }
   }
-Logger.log("mananaStr=" + mananaStr + " | destinatarios=" + JSON.stringify(destinatarios));
-Logger.log("idxProx=" + idxProx + " (" + eqHeaders[idxProx] + ") | pendientes=" + pendientes.length);
+  Logger.log("mananaStr=" + mananaStr + " | destinatarios=" + JSON.stringify(destinatarios));
+  Logger.log("idxProx=" + idxProx + " (" + eqHeaders[idxProx] + ") | pendientes=" + pendientes.length);
 
   if (!pendientes.length) return;
 
-  // 3. Armar y enviar un solo correo resumen
   const listaHtml = pendientes.map(p =>
     `<li><strong>${p.codigo} • ${p.equipo}</strong> — ${p.ubicacion || "Sin ubicación"}</li>`
   ).join("");
