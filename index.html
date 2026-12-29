@@ -1070,36 +1070,6 @@
         if (btn) { btn.disabled = false; btn.textContent = "Asignar OM"; }
       }
 
-     async function guardarOmPendienteEquipo() {
-      const code = state._detalleEquipoCodigoActual;
-      const eq = buscarEquipoExacto(encodeURIComponent(code || ""));
-      if (!eq) return;
-      const omInput = document.getElementById("detEqOmPendiente");
-      const nuevaOm = (omInput?.value || "").trim().toUpperCase();
-      const codeKey = String(eq.codigo || "").trim().toUpperCase();
-
-      const localMap = cargarMapaOmPendientesLocal();
-      if (nuevaOm) localMap[codeKey] = nuevaOm;
-      else delete localMap[codeKey];
-      guardarMapaOmPendientesLocal(localMap);
-      eq.ordenMttoPendiente = nuevaOm;
-
-      const btn = document.getElementById("btnGuardarOmPendiente");
-      if (btn) { btn.disabled = true; btn.textContent = "Guardando..."; }
-      let sincronizadoSheets = false;
-      try {
-        const res = await apiWrite({
-          action: "asignarOrdenMttoPendiente",
-          codigo: eq.codigo,
-          ordenMttoPendiente: nuevaOm
-        });
-        sincronizadoSheets = Boolean(res && res.ok);
-      } catch (_) {
-        sincronizadoSheets = false;
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "Asignar OM"; }
-      }
-
       if (sincronizadoSheets) {
         const localMapSync = cargarMapaOmPendientesLocal();
         if (!nuevaOm) {
