@@ -1077,12 +1077,12 @@
           guardarMapaOmPendientesLocal(localMapSync);
         }
         await cargarDatos(false);
-        const eqRef = buscarEquipoExacto(encodeURIComponent(eq.codigo));
-        if (eqRef && omInput) omInput.value = obtenerOmPendienteEquipo(eqRef);
+        cerrarModal("modalDetalleEquipo");
         toast(nuevaOm ? `OM ${nuevaOm} guardada en Sheets para ${eq.codigo}` : `OM pendiente removida en Sheets de ${eq.codigo}`);
       } else {
         actualizarContadores();
         renderEquipos();
+        cerrarModal("modalDetalleEquipo");
         toast("Guardado solo en este dispositivo: actualiza tu Google Apps Script para sincronizar OM pendientes.");
       }
     }
