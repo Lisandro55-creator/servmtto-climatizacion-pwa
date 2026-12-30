@@ -1222,9 +1222,6 @@ state.filtroOrdenEstado = "todos"; // "todos" | "listos" | "pendientes"
       cerrarVistaMenu();
       renderEquipos();
     }
-function seleccionarFiltroOrden(ordEnc) {
-      // ... tu función actual ...
-    }
 
     function setFiltroOrdenEstado(estado) {
       state.filtroOrdenEstado = estado;
@@ -1243,7 +1240,6 @@ function seleccionarFiltroOrden(ordEnc) {
       abrirModal("modalBuscarOrdenMtto");
     }
 
-    async function cargarDatos(notificar = false) {
     async function cargarDatos(notificar = false) {
       const statusEl = document.getElementById("syncLoginStatus");
       if (statusEl) statusEl.textContent = "Sincronizando...";
@@ -1335,9 +1331,13 @@ function seleccionarFiltroOrden(ordEnc) {
       const filtrados = state.equipos.filter(eq => {
         const st = eq.status || "OPERATIVO";
         const fechaProx = formatearFechaCorta(eq.fechaProximaActividad);
-        if (state.filtroOrdenMtto) {
-          if (!equipoTieneOrdenMtto(eq.codigo, state.filtroOrdenMtto)) return false;
-        } else if (state.filtroFechaProx) {
+       if (state.filtroOrdenMtto) {
+  if (!equipoTieneOrdenMtto(eq.codigo, state.filtroOrdenMtto)) return false;
+  const estadoOm = state.filtroOrdenEstado || "todos";
+  const pendiente = Boolean(obtenerOmPendienteEquipo(eq));
+  if (estadoOm === "pendientes" && !pendiente) return false;
+  if (estadoOm === "listos" && pendiente) return false;
+} else if (state.filtroFechaProx) {
           if (fechaProx !== state.filtroFechaProx) return false;
         } else if (state.filtroStatus !== "TODOS" && st !== state.filtroStatus) {
           return false;
