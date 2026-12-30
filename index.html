@@ -2200,31 +2200,55 @@ function abrirModalUsuarios() {
     document.addEventListener("click", () => cerrarVistaMenu());
 
     function actualizarChipVistaActiva() {
-      const chip = document.getElementById("chipVistaActiva");
-      if (!chip) return;
+  const chip = document.getElementById("chipVistaActiva");
+  const toolbar = document.getElementById("omResultadoToolbar");
+  if (!chip) return;
 
-      if (state.filtroOrdenMtto) {
-        const cant = (state.equipos || []).filter(e => equipoTieneOrdenMtto(e.codigo, state.filtroOrdenMtto)).length;
-        chip.textContent = `OM: ${state.filtroOrdenMtto} (${cant}${state.soloPendientesOrdenMtto ? " pend" : ""})`;
-        return;
-      }
+  if (state.filtroOrdenMtto) {
+    const estadoOm = state.filtroOrdenEstado || "todos";
+    const baseEqs = (state.equipos || []).filter(e =>
+      equipoTieneOrdenMtto(e.codigo, state.filtroOrdenMtto)
+    );
+    const cant = baseEqs.filter(e => {
+      const pendiente = Boolean(obtenerOmPendienteEquipo(e));
+      if (estadoOm === "pendientes") return pendiente;
+      if (estadoOm === "listos") return !pendiente;
+      return true;
+    }).length;
 
-      if (state.filtroFechaProx) {
-        const cant = (state.equipos || []).filter(e => formatearFechaCorta(e.fechaProximaActividad) === state.filtroFechaProx).length;
-        chip.textContent = `Próx Mtto: ${state.filtroFechaProx} (${cant})`;
-        return;
-      }
+    chip.textContent = `OM: ${state.filtroOrdenMtto} (${cant})`;
 
-      const equipos = state.equipos || [];
-      const mapa = {
-        TODOS: { label: "Todos", count: equipos.length },
-        OPERATIVO: { label: "Operativos", count: equipos.filter(e => (e.status || "OPERATIVO") === "OPERATIVO").length },
-        PRESENTA_FALLA: { label: "Con Falla", count: equipos.filter(e => e.status === "PRESENTA_FALLA").length },
-        DESINCORPORADO: { label: "Desincorporados", count: equipos.filter(e => e.status === "DESINCORPORADO").length }
-      };
-      const info = mapa[state.filtroStatus] || mapa.TODOS;
-      chip.textContent = `${info.label} (${info.count})`;
+    if (toolbar) {
+      toolbar.innerHTML = `
+        <button type="button" class="om-link-btn ${estadoOm === "todos" ? "active" : ""}" onclick="setFiltroOrdenEstado('todos')">Todos</button>
+        <button type="button" class="om-link-btn ${estadoOm === "listos" ? "active" : ""}" onclick="setFiltroOrdenEstado('listos')">Listos</button>
+        <button type="button" class="om-link-btn ${estadoOm === "pendientes" ? "active" : ""}" onclick="setFiltroOrdenEstado('pendientes')">Pendientes</button>
+        <button type="button" class="om-volver-btn" onclick="volverABusquedaOrdenMtto()">↩ Volver</button>
+      `;
     }
+    return;
+  }
+
+  if (toolbar) toolbar.innerHTML = "";
+
+  if (state.filtroFechaProx) {
+    const cant = (state.equipos || []).filter(
+      e => formatearFechaCorta(e.fechaProximaActividad) === state.filtroFechaProx
+    ).length;
+    chip.textContent = `Próx Mtto: ${state.filtroFechaProx} (${cant})`;
+    return;
+  }
+
+  const equipos = state.equipos || [];
+  const mapa = {
+    TODOS: { label: "Todos", count: equipos.length },
+    OPERATIVO: { label: "Operativos", count: equipos.filter(e => (e.status || "OPERATIVO") === "OPERATIVO").length },
+    PRESENTA_FALLA: { label: "Con Falla", count: equipos.filter(e => e.status === "PRESENTA_FALLA").length },
+    DESINCORPORADO: { label: "Desincorporados", count: equipos.filter(e => e.status === "DESINCORPORADO").length }
+  };
+  const info = mapa[state.filtroStatus] || mapa.TODOS;
+  chip.textContent = `${info.label} (${info.count})`;
+}
 
     function accionChipVistaActiva() {
       if (state.filtroFechaProx) {
