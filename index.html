@@ -458,18 +458,17 @@
           <h2 class="modal-title">Buscar Orden de Mtto</h2>
           <div style="font-size:12.5px;color:var(--muted);">Escribe una OM para filtrar o elige una sugerencia</div>
         </div>
-        <button type="button" class="icon-btn" onclick="cerrarModal('modalBuscarOrdenMtto')">✕</button>
+      <button type="button" class="icon-btn" onclick="document.getElementById('buscarOrdenMttoInput').value=''; state.omSubFiltro='todos'; cerrarModal('modalBuscarOrdenMtto');">X</button>
       </div>
       <div class="field">
         <input id="buscarOrdenMttoInput" class="input" placeholder="Ej. Dic26, OM-104..." oninput="renderListaOrdenesMtto()" onkeydown="if(event.key==='Enter'){event.preventDefault();aplicarOrdenMttoManual();}" />
       </div>
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
-        <button type="button" id="btnSoloPendientesOm" class="btn btn-secondary btn-xs" onclick="toggleSoloPendientesOrdenMtto()">⏳ Solo pendientes por ejecutar</button>
       </div>
       <div id="listaOrdenesMttoResultados" style="max-height:260px;overflow-y:auto;"></div>
       <div style="display:flex;gap:8px;margin-top:12px;">
-        <button type="button" class="btn btn-secondary" style="flex:1;" onclick="cerrarModal('modalBuscarOrdenMtto'); limpiarFiltroFecha();">Limpiar filtro</button>
-        <button type="button" class="btn btn-primary" style="flex:1;" onclick="aplicarOrdenMttoManual()">Aplicar</button>
+        <button type="button" class="btn btn-secondary" style="flex:1;" onclick="limpiarFiltroOmEnModal()">Limpiar filtro</button>
+        <button type="button" class="btn btn-primary" style="flex:1;" onclick="aplicarOrdenMttoManual()">Buscar</button>
       </div>
     </div>
   </div>
@@ -1193,12 +1192,27 @@
       cerrarModal("modalBuscarOrdenMtto");
       seleccionarFiltroOrden(encodeURIComponent(match ? match.orden : raw));
     }
-
+function limpiarFiltroOmEnModal() {
+  const input = document.getElementById("buscarOrdenMttoInput");
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+  state.omFiltro = "";
+  state.omSubFiltro = "todos";
+  if (typeof limpiarFiltroFecha === "function") {
+    limpiarFiltroFecha();
+  }
+  if (typeof renderListaOrdenesMtto === "function") {
+    renderListaOrdenesMtto();
+  }
+}
     function seleccionarFiltroOrden(ordEnc) {
       const orden = decodeURIComponent(ordEnc);
       state.filtroFechaProx = "";
       state.filtroStatus = "TODOS";
       state.filtroOrdenMtto = orden;
+state.filtroOrdenEstado = "todos"; // "todos" | "listos" | "pendientes"
       document.getElementById("activeDateBar")?.classList.add("hidden");
       document.querySelectorAll("#vistaMenu .vista-item").forEach(item => {
         item.classList.remove("active");
@@ -1208,7 +1222,28 @@
       cerrarVistaMenu();
       renderEquipos();
     }
+function seleccionarFiltroOrden(ordEnc) {
+      // ... tu función actual ...
+    }
 
+    function setFiltroOrdenEstado(estado) {
+      state.filtroOrdenEstado = estado;
+      actualizarChipVistaActiva();
+      renderEquipos();
+    }
+
+    function volverABusquedaOrdenMtto() {
+      state.filtroOrdenMtto = "";
+      state.filtroOrdenEstado = "todos";
+      const input = document.getElementById("buscarOrdenMttoInput");
+      if (input) input.value = "";
+      if (typeof renderListaOrdenesMtto === "function") renderListaOrdenesMtto();
+      actualizarChipVistaActiva();
+      renderEquipos();
+      abrirModal("modalBuscarOrdenMtto");
+    }
+
+    async function cargarDatos(notificar = false) {
     async function cargarDatos(notificar = false) {
       const statusEl = document.getElementById("syncLoginStatus");
       if (statusEl) statusEl.textContent = "Sincronizando...";
