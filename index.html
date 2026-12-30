@@ -342,6 +342,33 @@
       user-select: none;
       white-space: nowrap;
     }
+    .om-link-btn {
+  background: none;
+  border: none;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+}
+.om-link-btn.active {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.om-volver-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
   </style>
 </head>
 <body>
@@ -437,7 +464,9 @@
           </div>
         </div>
         <span id="chipVistaActiva" class="vista-status-text">Todos (0)</span>
+         <div id="omResultadoToolbar" style="display:inline-flex;align-items:center;gap:12px;margin-left:8px;flex-wrap:wrap;"></div>
       </div>
+     
       <div id="activeDateBar" class="active-date-bar hidden">
         <span id="activeDateLabel">Fecha seleccionada: —</span>
         <div style="display:flex;gap:8px;">
